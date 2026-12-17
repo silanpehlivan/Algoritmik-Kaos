@@ -22,13 +22,17 @@ uvicorn app.main:app --reload    # http://localhost:8000
 - Ön yüz: http://localhost:8000
 - API belgesi (Swagger): http://localhost:8000/docs
 
-Gerçek veri dosyaları `data/yerlesimler.json` ve `data/yollar.json` olarak konursa içe aktarma onları kullanır. Yoksa `data/ornek/` altındaki örnek veri kullanılır (aynı alanlar, uydurma köyler ve yollar).
+Yarışma verisi `data/yerlesimler.json` (7 ilçe merkezi, 16 köy) ve `data/yollar.json` (30 yol) içe aktarılır. Bu dosyalar yoksa `data/ornek/` altındaki örnek veri kullanılır. Başka bir klasör için: `python -m app.seed --veri <klasör>`.
+
+`python -m app.seed` her çalıştığında veritabanını JSON'dan baştan kurar; elle yapılan durum değişiklikleri ve geçmiş silinir.
 
 ## Testler
 
 ```bash
 python -m pytest -q
 ```
+
+Testler geçici bir veritabanı kullanır, `kis_kalkani.db`'ye dokunmaz. `tests/test_eszamanlilik.py` aynı anda gelen okuma ve yazmaları sınar.
 
 ## API
 
@@ -46,6 +50,8 @@ Hatalar her zaman `{"hata": "..."}` biçimindedir.
 Geçerli değerler: `durum` = `acik` / `riskli` / `kapali`, `tip` = `asfalt` / `stabilize` / `toprak`.
 
 ## Veritabanı
+
+SQLite, WAL modunda. Her sunucu thread'i kendi bağlantısını kullanır (`app/db.py`), böylece aynı anda gelen istekler birbirinin sorgusunu bozmaz.
 
 | Tablo | İçerik |
 |---|---|
