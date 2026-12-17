@@ -115,8 +115,9 @@ const Harita = (() => {
   function gorunurYap(...idler) {
     if (!$("#harita").clientWidth) return; // metinsel görünümdeyiz
     harita.invalidateSize({ animate: false }); // detay paneli açılınca harita daralır
+    const alt = $("#gosterge").offsetHeight + 50; // renk göstergesinin altında kalmasın
     for (const id of idler) {
-      if (konum(id)) harita.panInside(konum(id), { paddingTopLeft: [40, 60], paddingBottomRight: [40, 60] });
+      if (konum(id)) harita.panInside(konum(id), { paddingTopLeft: [40, 60], paddingBottomRight: [40, alt] });
     }
   }
 
