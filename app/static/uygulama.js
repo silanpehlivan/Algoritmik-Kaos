@@ -1,20 +1,22 @@
 // Başlangıç, sekmeler ve listeler (İster 1.2 ve 1.3 API'lerinin ekranları).
 
+const doluAlanlar = (form) => [...new FormData(form)].filter(([, deger]) => deger);
+
 // Formdaki dolu alanları ?ilce=Tatvan&sirala=rakim biçimine çevirir.
 function sorgu(form) {
-  const dolu = [...new FormData(form)].filter(([, deger]) => deger);
+  const dolu = doluAlanlar(form);
   return dolu.length ? "?" + new URLSearchParams(dolu) : "";
 }
 
-// Filtre formu + API adresi + satır çizici -> kendini yenileyen liste.
-function listeKur({ adres, form, liste, satir, bosMesaj }) {
+// Filtre formu + kayıtları getiren işlev + satır çizici -> kendini yenileyen liste.
+function listeKur({ getir, form, liste, satir, bosMesaj }) {
   let sonIstek = 0;
   async function yenile() {
     const istek = ++sonIstek;
     const yaz = (...icerik) => { if (istek === sonIstek) $(liste).replaceChildren(...icerik); };
     if (!$(liste).children.length) yaz(el("li", { className: "mesaj", textContent: "Yükleniyor…" }));
     try {
-      const kayitlar = await api(adres + sorgu($(form)));
+      const kayitlar = await getir($(form));
       yaz(...(kayitlar.length ? kayitlar.map(satir) : [el("li", { className: "mesaj", textContent: bosMesaj })]));
     } catch (hata) {
       yaz(el("li", {}, hataKutusu(hata, yenile)));
@@ -26,7 +28,7 @@ function listeKur({ adres, form, liste, satir, bosMesaj }) {
 }
 
 const yerlesimListesi = listeKur({
-  adres: "/yerlesimler", form: "#yerlesim-filtre", liste: "#yerlesim-liste",
+  getir: (form) => api("/yerlesimler" + sorgu(form)), form: "#yerlesim-filtre", liste: "#yerlesim-liste",
   bosMesaj: "Bu filtreye uyan yerleşim yok.",
   satir: (y) => listeSatiri(y.ad,
     `${y.ilce}, rakım ${sayi(y.rakim_m)} m` + (y.nufus == null ? "" : `, nüfus ${sayi(y.nufus)}`),
@@ -34,8 +36,15 @@ const yerlesimListesi = listeKur({
     el("small", { textContent: y.hastane ? "Hastane" : "" })),
 });
 
+// Yollar haritadaki risk kayıtlarından süzülür: liste ve harita hep aynı saatin nihai durumunu gösterir.
+// Süzgeç alanlarının adı kayıttaki alan adıyla aynıdır (durum, tip, hava_bolgesi).
+async function yollariSuz(form) {
+  if (!riskler.size) throw new Error("Yol verisi henüz alınamadı.");
+  return [...riskler.values()].filter((y) => doluAlanlar(form).every(([alan, deger]) => y[alan] === deger));
+}
+
 const yolListesi = listeKur({
-  adres: "/yollar", form: "#yol-filtre", liste: "#yol-liste",
+  getir: yollariSuz, form: "#yol-filtre", liste: "#yol-liste",
   bosMesaj: "Bu filtreye uyan yol yok.",
   satir: (y) => listeSatiri(yolAdi(y), `${sayi(y.uzunluk_km)} km, ${TIP[y.tip]}, hava: ${y.hava_bolgesi}`,
     () => Detay.yol(y.id), rozet(y.durum)),
@@ -61,23 +70,42 @@ function secenekleriYaz(secici, degerler) {
   $(secici).replaceChildren(tumu, ...sirali.map((d) => el("option", { value: d, textContent: d })));
 }
 
-// Tüm yolları okur, haritadaki renkleri ve özeti günceller.
+function ozetYaz(yollar, saat) {
+  const say = (d) => yollar.filter((y) => y.durum === d).length;
+  const metin = yollar.length
+    ? `${saat}:00 itibarıyla ${yollar.length} yol: ${say("acik")} açık, ${say("riskli")} riskli, ${say("kapali")} kapalı`
+    : "Veri yok. Önce şu komutu çalıştırın: python -m app.seed";
+  if ($("#ozet").textContent !== metin) $("#ozet").textContent = metin; // ekran okuyucu yalnızca değişince okusun
+}
+
+// Seçili saatin risk verisini alır; harita, özet, yol listesi ve açık detay birlikte güncellenir.
 let sonDurumlar = "";
 let sonYolIstegi = 0;
 async function yollariYenile() {
   const istek = ++sonYolIstegi;
-  const yollar = await api("/yollar");
-  // Beklerken daha yeni bir istek başladıysa bu yanıt eski olabilir: haritaya yazma.
-  if (istek !== sonYolIstegi) return yollar;
-  Harita.yollariCiz(yollar, Detay.yol);
-  const say = (d) => yollar.filter((y) => y.durum === d).length;
-  $("#ozet").textContent = yollar.length
-    ? `${yollar.length} yol: ${say("acik")} açık, ${say("riskli")} riskli, ${say("kapali")} kapalı`
-    : "Veri yok. Önce şu komutu çalıştırın: python -m app.seed";
-  const durumlar = yollar.map((y) => y.id + y.durum).join();
-  if (durumlar !== sonDurumlar) yolListesi(); // liste yalnızca gerçekten değişince yenilenir
-  sonDurumlar = durumlar;
-  return yollar;
+  const saat = Saat.secili();
+  // Yeni saat gecikirse yollar soluklaşır (stil.css): görünen renkler hâlâ önceki saatindir.
+  $("#harita").setAttribute("aria-busy", saat !== Saat.gosterilen());
+  try {
+    const yollar = await api("/risk?saat=" + saat);
+    // Beklerken başka saat seçildiyse ya da daha yeni bir istek başladıysa bu yanıt eskidir: ekrana yazma.
+    if (istek !== sonYolIstegi) return;
+    riskler.clear();
+    for (const y of yollar) riskler.set(y.id, y);
+    Saat.veriGeldi(saat);
+    Harita.yollariCiz(yollar, Detay.yol);
+    ozetYaz(yollar, saat);
+    if (!sonDurumlar) secenekleriYaz("#yol-filtre [name=hava_bolgesi]", yollar.map((y) => y.hava_bolgesi));
+    const durumlar = yollar.map((y) => y.id + y.durum).join();
+    if (durumlar !== sonDurumlar) yolListesi(); // liste yalnızca gerçekten değişince yenilenir
+    sonDurumlar = durumlar;
+  } catch (hata) {
+    if (istek !== sonYolIstegi) return;
+    if (!riskler.size) throw hata; // açılışta veri hiç gelmedi: uyarıyı baslat() gösterir
+    Saat.veriGelmedi(hata, yollariYenile); // son başarılı harita ekranda kalır
+  } finally {
+    if (istek === sonYolIstegi) $("#harita").setAttribute("aria-busy", false);
+  }
 }
 
 async function baslat() {
@@ -88,15 +116,15 @@ async function baslat() {
     for (const y of liste) yerlesimler.set(y.id, y);
     Harita.yerlesimleriCiz(Detay.yerlesim);
     secenekleriYaz("#yerlesim-filtre [name=ilce]", liste.map((y) => y.ilce));
-    const yollar = await yollariYenile();
-    secenekleriYaz("#yol-filtre [name=hava_bolgesi]", yollar.map((y) => y.hava_bolgesi));
     yerlesimListesi();
+    await yollariYenile();
   } catch (hata) {
     $("#ozet").replaceChildren(hataKutusu(hata, baslat));
   }
 }
 
-const sessizYenile = () => yollariYenile().catch(() => {}); // geçici hata: eldeki harita kalsın
+const sessizYenile = () => yollariYenile().catch(() => {}); // açılış hatasının uyarısı zaten ekranda
+document.addEventListener("saat-degisti", sessizYenile);
 document.addEventListener("yol-degisti", sessizYenile);
 // Başka bir yetkilinin yaptığı değişiklik de haritaya yansısın.
 setInterval(() => { if (!document.hidden && yerlesimler.size) sessizYenile(); }, 15000);

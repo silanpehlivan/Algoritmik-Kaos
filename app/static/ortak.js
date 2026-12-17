@@ -6,6 +6,10 @@ const TIP = { asfalt: "Asfalt", stabilize: "Stabilize", toprak: "Toprak" };
 // id -> yerleşim. Yollarda yalnızca id var; ad ve koordinat buradan bulunur.
 const yerlesimler = new Map();
 
+// id -> yolun haritada gösterilen saatteki risk kaydı (/api/risk). durum: o saatteki nihai durum.
+// manuel_durum: veritabanında elle verilmiş durum. Ekranda ikisi hep ayrı adla gösterilir.
+const riskler = new Map();
+
 const $ = (secici) => document.querySelector(secici);
 const sayi = (n) => Number(n).toLocaleString("tr-TR");
 const yerAdi = (id) => yerlesimler.get(id)?.ad ?? id;
