@@ -115,3 +115,26 @@ Senaryo günü 15 Ocak 2027. Hava verisi `data/hava.json` dosyasında: 7 ilçe �
 | GET | `/hava?ilce=Hizan&saat=05` | İlçe ve saat filtreleri isteğe bağlı; saat `5`, `05` ya da `05:00` yazılabilir. Aynı uç nokta `/api/hava` adresinde de var. |
 
 Bilinmeyen ilçe ya da geçersiz saat (`24`, `5:30`) 400 döner. Gece 23:00 ve 01:00 gibi saatler aynı günün kayıtlarından okunur.
+
+### Risk motoru (2.2)
+
+Her yolun riski, yolun `hava_bolgesi` ilçesinin o saatteki havasıyla hesaplanır (`app/risk.py`). Puanlar toplanır:
+
+| Etken | Koşul | Puan |
+|---|---|---|
+| Yol tipi | asfalt / stabilize / toprak | 0 / 1 / 2 |
+| Kar | 10–29 / 30–49 / 50 cm ve üzeri | +1 / +2 / +3 |
+| Rüzgâr | 40–59 / 60 km/s ve üzeri | +1 / +2 |
+| Rakım | yolun en yüksek noktası 1800 m ve üzeri | +1 |
+| Buzlanma | sıcaklık −10 °C ve altı | +1 |
+
+Skor 0–2 açık, 3–4 riskli, 5 ve üzeri kapalı. Manuel durum `yollar.durum` sütunundan gelir: elle kapalı yapılan yol hava ne olursa olsun kapalı, elle riskli işaretlenen yol en az riskli sayılır.
+
+| Metot | Adres | Açıklama |
+|---|---|---|
+| GET | `/api/risk?saat=07` | Tüm yollar: skor, etken dökümü, hava, hesaplanan durum, manuel durum ve son `durum`. `&durum=riskli` ile süzülebilir. |
+| GET | `/api/risk/{yol_id}?saat=07` | Tek yol. Olmayan yol 404, geçersiz saat 400. |
+
+Rota (2.3) için `app.risk.yol_durumlari(conn, saat)` her yolun o saatteki son durumunu `{yol_id: durum}` olarak verir.
+
+`data/ornek_testler.json` içindeki 5 yol sonucu `tests/test_risk.py` ile doğrulanıyor (Y01 07:00 açık 2, Y09 12:00 riskli 3, Y14 07:00 riskli 3, Y26 01:00 riskli 4, Y29 03:00 kapalı 6). Örnekler `yollar.json`'daki ilk durumlara göre hesaplanır. S1 kapatma listesi içe aktarılmış bir veritabanında Y14 elle kapatıldığı için kapalı görünür.
