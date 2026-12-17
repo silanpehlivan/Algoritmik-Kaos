@@ -88,10 +88,21 @@ def yerlesim_listesi(ilce: str | None = None, sirala: Siralama | None = None, yo
 
 @app.get("/api/yerlesimler/{yerlesim_id}")
 def yerlesim_detayi(yerlesim_id: str):
+    """İster 1.6: yerleşim bilgisi + bağlı yollar + tekrarsız komşular."""
     y = yerlesim_getir(yerlesim_id)
-    # TODO(Barisik-Merve, #6 / İster 1.6): "bagli_yollar" ve "komsular" alanlarını doldur
+    # Yollar çift yönlü: yerleşim yolun başlangıcında da bitişinde de olabilir.
+    yollar = conn.execute(
+        "SELECT * FROM yollar WHERE baslangic = ? OR bitis = ? ORDER BY uzunluk_km, id",
+        (yerlesim_id, yerlesim_id),
+    ).fetchall()
+    komsular = {}  # anahtar komşunun id'si: iki yol aynı komşuya gitse de bir kez yazılır
     y["bagli_yollar"] = []
-    y["komsular"] = []
+    for yol in yollar:
+        komsu_id = yol["bitis"] if yol["baslangic"] == yerlesim_id else yol["baslangic"]
+        if komsu_id not in komsular:
+            komsular[komsu_id] = yerlesim_getir(komsu_id)
+        y["bagli_yollar"].append({**dict(yol), "komsu_id": komsu_id, "komsu_ad": komsular[komsu_id]["ad"]})
+    y["komsular"] = list(komsular.values())
     return y
 
 
