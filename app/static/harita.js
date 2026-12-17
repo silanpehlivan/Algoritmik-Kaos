@@ -83,6 +83,7 @@ const Harita = (() => {
     const alt = $("#gosterge").offsetHeight + (genis ? 65 : 35); // altta renk göstergesi var; panel açılınca bir satır büyüyebilir
     harita.fitBounds(noktalar, {
       paddingTopLeft: genis ? [45, 55] : [22, 25], paddingBottomRight: [genis ? 45 : 22, alt],
+      ...(secilenler.length ? { animate: false } : {}), // ardından seçime kayılacaksa iki hareket çakışmasın
     });
     sigdirildi = true;
   }
@@ -174,6 +175,14 @@ const Harita = (() => {
   function tumunuGoster() {
     sigdirildi = false;
     sigdir();
+  }
+
+  // Mobil ve geniş düzen arasında geçildi (pencere ya da yazı boyutu değişti): işaretlerin boyu ve
+  // adları değişir, görünüm baştan sığdırılır. Çizili rota varsa harita yine ona yakınlaşır.
+  function duzenDegisti(tiklaninca) {
+    harita.invalidateSize({ animate: false });
+    yerlesimleriCiz(tiklaninca);
+    if (secilenler.length) secilenleriGoster(String(secilenler) === String(rotaDuraklari));
   }
 
   // ---------- seçilen yerleşimi ya da yolun iki ucunu görünür tutma ----------
@@ -270,5 +279,5 @@ const Harita = (() => {
     secilenleriGoster();
   }).observe($("#harita"));
 
-  return { yerlesimleriCiz, yollariCiz, gorunurYap, secimiBirak, rotaCiz, rotaTemizle, rotaSoluk, rotayaGit, tumunuGoster };
+  return { yerlesimleriCiz, yollariCiz, gorunurYap, secimiBirak, rotaCiz, rotaTemizle, rotaSoluk, rotayaGit, tumunuGoster, duzenDegisti };
 })();

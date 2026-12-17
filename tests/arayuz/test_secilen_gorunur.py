@@ -255,6 +255,18 @@ def test_pencere_boyutu_degisince_secim_gorunur_kalir(sayfa):
         gorunmeli(sayfa, "Hizan")
 
 
+def test_dar_pencere_buyutulunce_harita_genis_duzene_gecer(sayfa_ac):
+    """Küçük pencerede açılıp büyütülen sayfa, baştan geniş açılmış gibi görünür: ilçe adları ve sığdırma."""
+    beklenen = sayfa_ac(1366, 768).evaluate(HARITADAKI_YERLER)
+    sayfa = sayfa_ac(600, 700)
+    assert sayfa.locator("#harita .leaflet-tooltip").count() == 0
+    sayfa.set_viewport_size({"width": 1366, "height": 768})
+    expect(sayfa.locator("#harita .leaflet-tooltip")).to_have_count(7)
+    harita_durdu(sayfa)
+    fark = [abs(a - b) for (_, *yeni), (_, *eski) in zip(sayfa.evaluate(HARITADAKI_YERLER), beklenen) for a, b in zip(yeni, eski)]
+    assert max(fark) <= 12
+
+
 def test_metinsel_haritada_secilen_gorsel_haritaya_gecince_gorunur(sayfa):
     sayfa.click("[data-gorunum=metin]")
     sayfa.click('[data-anahtar="yer:HIZ"]')

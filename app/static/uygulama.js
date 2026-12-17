@@ -158,6 +158,7 @@ async function baslat() {
 const sessizYenile = () => yollariYenile().catch(() => {}); // açılış hatasının uyarısı zaten ekranda
 document.addEventListener("saat-degisti", sessizYenile);
 document.addEventListener("yol-degisti", sessizYenile);
+document.addEventListener("duzen-degisti", () => { if (yerlesimler.size) Harita.duzenDegisti(Detay.yerlesim); });
 // Başka bir yetkilinin yaptığı değişiklik de ekrana yansısın: 15 saniyede bir ve sekmeye dönünce.
 const arkaPlanYenile = () => { if (!document.hidden && yerlesimler.size) sessizYenile(); };
 setInterval(arkaPlanYenile, 15000);

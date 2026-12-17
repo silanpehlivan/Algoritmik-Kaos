@@ -20,7 +20,11 @@ const Erisim = (() => {
     const olcek = tercih.yazi / 100;
     return innerWidth / olcek <= 1000 || innerHeight / olcek <= 480;
   };
-  const duzen = () => kok.classList.toggle("dar", dar());
+  function duzen() {
+    if (kok.classList.contains("dar") === dar()) return;
+    kok.classList.toggle("dar", dar());
+    document.dispatchEvent(new Event("duzen-degisti")); // haritadaki işaretler yeni düzene göre çizilir
+  }
 
   function uygula() {
     kok.classList.toggle("kontrast", tercih.kontrast);
