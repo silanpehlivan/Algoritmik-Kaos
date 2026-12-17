@@ -15,6 +15,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.db import connect, init_schema
+from app.erisim import rapor as erisim_raporu
+from app.kapatma import BilinmeyenYol, kapatmalari_uygula
 
 Durum = Literal["acik", "riskli", "kapali"]
 Tip = Literal["asfalt", "stabilize", "toprak"]
@@ -209,6 +211,29 @@ def yol_gecmisi(yol_id: str):
         "SELECT * FROM yol_durum_gecmisi WHERE yol_id = ? ORDER BY zaman, id", (yol_id,)
     ).fetchall()
     return [dict(r) for r in rows]
+
+
+# ---------- S1: Fırtına uyarısı (AKOM kapatma listesi) ----------
+
+class KapatmaListesi(BaseModel):
+    kaynak: str = Field(min_length=1)
+    kapatilan_yollar: list[str] = Field(min_length=1)
+
+
+@app.post("/api/kapatmalar")
+def kapatma_listesi_aktar(liste: KapatmaListesi):
+    """S1: listedeki yolları kapatır, geçmişe yazar (degistiren=AKOM) ve güncel raporu döner."""
+    try:
+        sonuc = kapatmalari_uygula(conn, liste.kapatilan_yollar, liste.kaynak)
+    except BilinmeyenYol as e:
+        raise HTTPException(400, str(e))
+    return {**sonuc, "rapor": erisim_raporu(conn)}
+
+
+@app.get("/api/analiz/hastaneye-ulasamayan-koyler")
+def hastaneye_ulasamayan_koyler():
+    """S1: kapalı yol geçilemez, riskli yol geçilebilir; hastaneye ulaşımı kalmayan köyler ve toplam nüfus."""
+    return erisim_raporu(conn)
 
 
 # ---------- Ön yüz ----------
