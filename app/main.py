@@ -4,6 +4,7 @@ Hata biçimi her yerde aynı: {"hata": "<açıklama>"}
   404 -> olmayan yol / yerleşim
   400 -> geçersiz parametre veya gövde (ör. durum = "acikk")
 """
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 
@@ -11,12 +12,16 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.db import connect, init_schema
 
 Durum = Literal["acik", "riskli", "kapali"]
 Tip = Literal["asfalt", "stabilize", "toprak"]
+Siralama = Literal["rakim", "nufus"]
+Yon = Literal["asc", "desc"]
+
+SIRALAMA_SUTUNU = {"rakim": "rakim_m", "nufus": "nufus"}
 
 app = FastAPI(title="Kış Kalkanı API", version="0.1.0")
 conn = connect()
@@ -62,9 +67,22 @@ def yerlesim_getir(yerlesim_id: str) -> dict:
 # ---------- Yerleşimler ----------
 
 @app.get("/api/yerlesimler")
-def yerlesim_listesi():
-    # TODO(F1ratbl, #2 / İster 1.2): ?ilce=..., ?sirala=rakim|nufus, ?yon=asc|desc
-    rows = conn.execute("SELECT * FROM yerlesimler ORDER BY id").fetchall()
+def yerlesim_listesi(ilce: str | None = None, sirala: Siralama | None = None, yon: Yon = "asc"):
+    """İster 1.2: ?ilce=... ile filtre, ?sirala=rakim|nufus&yon=asc|desc ile sıralama.
+
+    Merkezlerin nüfusu boş (NULL); nüfusa göre sıralamada yön ne olursa olsun sona kalırlar.
+    """
+    sql, params = "SELECT * FROM yerlesimler", []
+    if ilce is not None:
+        sql += " WHERE ilce = ?"
+        params.append(ilce)
+    if sirala is not None:
+        # Sütun adı sabit sözlükten gelir, kullanıcı girdisi SQL'e girmez.
+        sutun = SIRALAMA_SUTUNU[sirala]
+        sql += f" ORDER BY {sutun} IS NULL, {sutun} {yon.upper()}, id"
+    else:
+        sql += " ORDER BY id"
+    rows = conn.execute(sql, params).fetchall()
     return [{**dict(r), "hastane": bool(r["hastane"])} for r in rows]
 
 
@@ -81,9 +99,20 @@ def yerlesim_detayi(yerlesim_id: str):
 
 @app.get("/api/yollar")
 def yol_listesi(durum: Durum | None = None, tip: Tip | None = None, hava_bolgesi: str | None = None):
-    # Geçersiz durum/tip değerleri burada zaten 400 döner.
-    # TODO(F1ratbl, #3 / İster 1.3): parametrelere göre filtrele
-    return [dict(r) for r in conn.execute("SELECT * FROM yollar ORDER BY id").fetchall()]
+    """İster 1.3: durum, tip ve hava bölgesine göre filtre; verilenler VE ile birleşir.
+
+    Geçersiz durum/tip değerleri burada zaten 400 döner.
+    """
+    kosullar, params = [], []
+    for sutun, deger in (("durum", durum), ("tip", tip), ("hava_bolgesi", hava_bolgesi)):
+        if deger is not None:
+            kosullar.append(f"{sutun} = ?")
+            params.append(deger)
+    sql = "SELECT * FROM yollar"
+    if kosullar:
+        sql += " WHERE " + " AND ".join(kosullar)
+    sql += " ORDER BY id"
+    return [dict(r) for r in conn.execute(sql, params).fetchall()]
 
 
 @app.get("/api/yollar/{yol_id}")
@@ -92,6 +121,9 @@ def yol_detayi(yol_id: str):
 
 
 class DurumDegisikligi(BaseModel):
+    # Boşluklar kırpılır; sadece boşluktan oluşan isim / gerekçe 400 döner.
+    model_config = ConfigDict(str_strip_whitespace=True)
+
     yeni_durum: Durum
     degistiren: str = Field(min_length=1)
     gerekce: str = Field(min_length=1)
@@ -99,16 +131,31 @@ class DurumDegisikligi(BaseModel):
 
 @app.patch("/api/yollar/{yol_id}/durum")
 def yol_durumu_degistir(yol_id: str, istek: DurumDegisikligi):
-    yol_getir(yol_id)  # yoksa 404; geçersiz yeni_durum zaten 400
-    # TODO(F1ratbl, #5 / İster 1.5): yollar.durum güncelle + yol_durum_gecmisi'ne kayıt yaz
-    raise HTTPException(501, "Henüz yapılmadı (#5)")
+    """İster 1.5: durumu değiştirir ve kim / ne zaman / eski -> yeni / gerekçe olarak geçmişe yazar."""
+    yol = yol_getir(yol_id)  # yoksa 404; geçersiz yeni_durum zaten 400
+    eski = yol["durum"]
+    if eski == istek.yeni_durum:
+        raise HTTPException(400, f"Yol zaten '{eski}' durumunda: {yol_id}")
+    zaman = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    with conn:  # güncelleme ve geçmiş kaydı birlikte yazılır ya da hiçbiri yazılmaz
+        conn.execute("UPDATE yollar SET durum = ? WHERE id = ?", (istek.yeni_durum, yol_id))
+        cur = conn.execute(
+            "INSERT INTO yol_durum_gecmisi (yol_id, degistiren, zaman, eski_durum, yeni_durum, gerekce)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (yol_id, istek.degistiren, zaman, eski, istek.yeni_durum, istek.gerekce),
+        )
+    kayit = conn.execute("SELECT * FROM yol_durum_gecmisi WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return {"yol": yol_getir(yol_id), "degisiklik": dict(kayit)}
 
 
 @app.get("/api/yollar/{yol_id}/gecmis")
 def yol_gecmisi(yol_id: str):
+    """İster 1.5: yolun durum değişiklikleri, eskiden yeniye."""
     yol_getir(yol_id)
-    # TODO(F1ratbl, #5 / İster 1.5): yol_durum_gecmisi'nden zamana göre sırala
-    raise HTTPException(501, "Henüz yapılmadı (#5)")
+    rows = conn.execute(
+        "SELECT * FROM yol_durum_gecmisi WHERE yol_id = ? ORDER BY zaman, id", (yol_id,)
+    ).fetchall()
+    return [dict(r) for r in rows]
 
 
 # ---------- Ön yüz ----------
