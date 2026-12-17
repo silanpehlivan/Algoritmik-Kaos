@@ -4,3 +4,6 @@ __pycache__/
 venv/
 *.db
 .pytest_cache/
+*.db-wal
+*.db-shm
+*.db-journal

@@ -9,7 +9,7 @@ import json
 import sqlite3
 from pathlib import Path
 
-from app.db import DB_PATH, connect, init_schema
+from app.db import DB_PATH, IpligeOzelBaglanti, connect, init_schema
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -26,7 +26,7 @@ def _liste(obj, anahtar):
     return obj[anahtar] if isinstance(obj, dict) else obj
 
 
-def aktar(conn: sqlite3.Connection, klasor: Path) -> tuple[int, int]:
+def aktar(conn: "sqlite3.Connection | IpligeOzelBaglanti", klasor: Path) -> tuple[int, int]:
     yerlesim = json.loads((klasor / "yerlesimler.json").read_text(encoding="utf-8"))
     yollar = _liste(json.loads((klasor / "yollar.json").read_text(encoding="utf-8")), "yollar")
 
