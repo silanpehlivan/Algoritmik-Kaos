@@ -63,8 +63,12 @@ function secenekleriYaz(secici, degerler) {
 
 // Tüm yolları okur, haritadaki renkleri ve özeti günceller.
 let sonDurumlar = "";
+let sonYolIstegi = 0;
 async function yollariYenile() {
+  const istek = ++sonYolIstegi;
   const yollar = await api("/yollar");
+  // Beklerken daha yeni bir istek başladıysa bu yanıt eski olabilir: haritaya yazma.
+  if (istek !== sonYolIstegi) return yollar;
   Harita.yollariCiz(yollar, Detay.yol);
   const say = (d) => yollar.filter((y) => y.durum === d).length;
   $("#ozet").textContent = yollar.length

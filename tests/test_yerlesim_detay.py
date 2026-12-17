@@ -1,16 +1,22 @@
-"""İster 1.6: GET /api/yerlesimler/{id}"""
+"""İster 1.6: GET /api/yerlesimler/{id}
+
+Her test kendi geçici veritabanında çalışır; kis_kalkani.db'ye ve durum geçmişine dokunulmaz.
+"""
 import pytest
 from fastapi.testclient import TestClient
 
 from app import main
+from app.db import connect
 from app.seed import aktar, veri_klasoru
 
 
 @pytest.fixture
-def client():
-    aktar(main.conn, veri_klasoru())
+def client(tmp_path, monkeypatch):
+    conn = connect(tmp_path / "detay_test.db")
+    aktar(conn, veri_klasoru())
+    monkeypatch.setattr(main, "conn", conn)  # test bitince eski bağlantı kendiliğinden geri gelir
     yield TestClient(main.app)
-    aktar(main.conn, veri_klasoru())  # eklenen deneme yolları sonraki testlere kalmasın
+    conn.close()
 
 
 def test_detay_temel_bilgiler(client):
