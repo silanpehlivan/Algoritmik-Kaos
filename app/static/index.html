@@ -92,9 +92,18 @@
     </section>
 
     <section id="harita-alani" aria-label="Harita">
-      <div class="sekmeler" role="group" aria-label="Harita görünümü">
-        <button type="button" data-gorunum="gorsel" aria-pressed="true">Görsel Harita</button>
-        <button type="button" data-gorunum="metin" aria-pressed="false">Erişilebilir Harita</button>
+      <div class="harita-ust">
+        <div class="sekmeler" role="group" aria-label="Harita görünümü">
+          <button type="button" data-gorunum="gorsel" aria-pressed="true">Görsel Harita</button>
+          <button type="button" data-gorunum="metin" aria-pressed="false">Erişilebilir Harita</button>
+        </div>
+        <div id="saat-secici" role="group" aria-label="Haritanın saati">
+          <label for="saat">15 Ocak 2027, saat</label>
+          <button type="button" data-adim="-1" aria-label="Önceki saat">‹</button>
+          <select id="saat" autocomplete="off"></select>
+          <button type="button" data-adim="1" aria-label="Sonraki saat">›</button>
+        </div>
+        <div id="saat-uyari"></div>
       </div>
 
       <div id="gorsel-harita">
@@ -145,6 +154,8 @@
 
   <script src="/static/vendor/leaflet/leaflet.js"></script>
   <script src="/static/ortak.js"></script>
+  <script src="/static/saat.js"></script>
+  <script src="/static/risk.js"></script>
   <script src="/static/erisim.js"></script>
   <script src="/static/ses.js"></script>
   <script src="/static/harita.js"></script>

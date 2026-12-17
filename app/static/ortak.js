@@ -6,6 +6,10 @@ const TIP = { asfalt: "Asfalt", stabilize: "Stabilize", toprak: "Toprak" };
 // id -> yerleşim. Yollarda yalnızca id var; ad ve koordinat buradan bulunur.
 const yerlesimler = new Map();
 
+// id -> yolun haritada gösterilen saatteki risk kaydı (/api/risk). durum: o saatteki nihai durum.
+// manuel_durum: veritabanında elle verilmiş durum. Ekranda ikisi hep ayrı adla gösterilir.
+const riskler = new Map();
+
 const $ = (secici) => document.querySelector(secici);
 const sayi = (n) => Number(n).toLocaleString("tr-TR");
 const yerAdi = (id) => yerlesimler.get(id)?.ad ?? id;
@@ -29,6 +33,16 @@ async function api(adres, secenekler) {
   if (!yanit.ok) throw new Error(veri?.hata ?? `Sunucu hatası (${yanit.status})`);
   return veri;
 }
+
+// Yerleşim ve bağlı yolları. API'deki yol durumu elle verilen durumdur; haritadaki çizgiyle aynı
+// görünsün diye yerine gösterilen saatin nihai durumu yazılır.
+async function yerlesimGetir(id) {
+  const y = await api("/yerlesimler/" + encodeURIComponent(id));
+  return { ...y, bagli_yollar: y.bagli_yollar.map((r) => ({ ...r, durum: riskler.get(r.id)?.durum ?? r.durum })) };
+}
+
+const bilgiler = (ciftler) => el("dl", {}, ...ciftler.flatMap(([ad, deger]) =>
+  [el("dt", { textContent: ad }), el("dd", { textContent: deger })]));
 
 // Durum renk + simge + yazı ile anlatılır; renk tek başına bilgi taşımaz.
 const SIMGE = { acik: "✓", riskli: "!", kapali: "✕" };
@@ -92,7 +106,7 @@ function yerlesimMetni(y) {
     `Rakım: ${olcu(y.rakim_m)} metre.`,
     ...(y.nufus == null ? [] : [`Nüfus: ${y.nufus}.`]),
     `Hastane: ${y.hastane ? "Var" : "Yok"}.`,
-    `Bağlı yollar: ${y.bagli_yollar.length}.`,
+    `Bağlı yollar: ${y.bagli_yollar.length}. Durumları saat ${Saat.gosterilen()}:00 için.`,
     ...y.bagli_yollar.map((r) => yolCumlesi(r, r.komsu_ad)),
     `Komşu yerleşimler: ${y.komsular.map((k) => k.ad).join(", ") || "yok"}.`,
   ];
@@ -101,9 +115,10 @@ function yerlesimMetni(y) {
 function yolMetni(yol) {
   return [
     `Seçilen yol: ${yerAdi(yol.baslangic)} ile ${yerAdi(yol.bitis)} arası.`,
-    `Durum: ${DURUM[yol.durum]}.`,
+    `Saat ${yol.saat} durumu: ${DURUM[yol.durum]}.`,
     `Uzunluk: ${olcu(yol.uzunluk_km)} kilometre. Tip: ${TIP[yol.tip]}.`,
     `En yüksek nokta: ${olcu(yol.en_yuksek_rakim_m)} metre. Hava bölgesi: ${yol.hava_bolgesi}.`,
+    ...riskMetni(yol),
   ];
 }
 

@@ -16,6 +16,9 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.db import connect, init_schema
 from app.erisim import rapor as erisim_raporu
+from app.hava import GecersizSaat, hava_listesi, saat_coz
+from app.risk import tum_yollarin_riski, yol_riski
+from app.rota import rota as rota_bul
 from app.kapatma import BilinmeyenYol, kapatmalari_uygula
 
 Durum = Literal["acik", "riskli", "kapali"]
@@ -234,6 +237,63 @@ def kapatma_listesi_aktar(liste: KapatmaListesi):
 def hastaneye_ulasamayan_koyler():
     """S1: kapalı yol geçilemez, riskli yol geçilebilir; hastaneye ulaşımı kalmayan köyler ve toplam nüfus."""
     return erisim_raporu(conn)
+
+
+# ---------- Modül 2: hava ----------
+
+@app.get("/hava")
+@app.get("/api/hava")
+def hava_verisi(ilce: str | None = None, saat: str | None = None):
+    """İster 2.1: senaryo günü hava verisi. Örn. ?ilce=Hizan&saat=05 (saat 5, 05 ya da 05:00).
+
+    İki filtre de isteğe bağlı; verilmezse 7 ilçe × 24 saatin tamamı döner.
+    """
+    try:
+        return hava_listesi(ilce, saat)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+# ---------- Modül 2: risk motoru ----------
+
+@app.get("/api/risk")
+def risk_listesi(saat: str, durum: Durum | None = None):
+    """İster 2.2: verilen saatte tüm yolların risk skoru, etken dökümü ve durumu.
+
+    `durum` manuel durum kurallarından sonraki son durumdur; `?durum=` ile süzülebilir.
+    """
+    try:
+        sonuc = tum_yollarin_riski(conn, saat)
+    except GecersizSaat as e:
+        raise HTTPException(400, str(e))
+    return [r for r in sonuc if durum is None or r["durum"] == durum]
+
+
+@app.get("/api/risk/{yol_id}")
+def yol_risk_detayi(yol_id: str, saat: str):
+    """İster 2.2: tek yolun verilen saatteki risk skoru ve durumu."""
+    yol = yol_getir(yol_id)
+    try:
+        return yol_riski(yol, saat_coz(saat))
+    except GecersizSaat as e:
+        raise HTTPException(400, str(e))
+
+
+# ---------- Modül 2: rota ----------
+
+@app.get("/api/rota")
+def en_yakin_hastaneye_rota(kaynak: str, saat: str, arac: Literal["standart", "4x4"] = "standart"):
+    """İster 2.3: kaynak yerleşim + araç tipi + saat -> en yakın hastane, maliyet, yol listesi.
+
+    Standart araç yalnızca açık, 4x4 açık ve riskli yolları kullanır; riskli yolda uzunluk ×1,5.
+    Hiçbir hastaneye yol yoksa `sonuc` = "ULAŞILAMAZ" (200 döner; bu bir hata değil, cevaptır).
+    Olmayan yerleşim 404, geçersiz saat veya araç 400.
+    """
+    yerlesim_getir(kaynak)
+    try:
+        return rota_bul(conn, kaynak, arac, saat)
+    except GecersizSaat as e:
+        raise HTTPException(400, str(e))
 
 
 # ---------- Ön yüz ----------

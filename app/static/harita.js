@@ -87,7 +87,7 @@ const Harita = (() => {
   function yollariCiz(yollar, tiklaninca) {
     for (const yol of yollar) {
       const cizgi = cizgiler.get(yol.id);
-      const etiket = el("span", { textContent: `${yolAdi(yol)} (${DURUM[yol.durum]})` });
+      const etiket = el("span", { textContent: `${yolAdi(yol)}, ${yol.saat}: ${DURUM[yol.durum]}` });
       if (cizgi) { // zaten çizili: yalnızca renk ve etiket değişir
         cizgi.gorunen.setStyle(YOL_STILI[yol.durum]);
         cizgi.tiklanan.setTooltipContent(etiket);

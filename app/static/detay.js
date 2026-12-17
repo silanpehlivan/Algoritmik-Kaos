@@ -57,10 +57,10 @@ const Detay = (() => {
     // Alınamadıysa eldeki bilgi kalır. Bu arada panel ya da istek değiştiyse yanıt artık eskidir.
     if (!veri || kayit !== acik || istek !== sonYenileme) return;
     veri.gecmis ??= kayit.veri.gecmis;
-    const durumDegisti = veri.durum !== kayit.veri.durum; // yerleşimin durumu yoktur: hep aynı
+    const manuelDegisti = veri.manuel_durum !== kayit.veri.manuel_durum; // yerleşimde bu alan yoktur: hep aynı
     kayit.veri = veri;
     yerindeYenile(panel, [kapatDugmesi(), ...TURLER[kayit.tur].icerik(veri)]);
-    if (durumDegisti) formuGuncelle(veri);
+    if (manuelDegisti) formuGuncelle(veri);
     Ses.bilgiYenilendi();
   }
 
@@ -85,9 +85,6 @@ const Detay = (() => {
   const baslik = (metin) => el("h2", { textContent: metin, tabIndex: -1 });
   const sesDenetimi = () => Ses.denetim(() => TURLER[acik.tur].metin(acik.veri));
 
-  const bilgiler = (ciftler) => el("dl", {}, ...ciftler.flatMap(([ad, deger]) =>
-    [el("dt", { textContent: ad }), el("dd", { textContent: deger })]));
-
   const bolum = (ad, satirlar, bosMesaj) => [
     el("h3", { textContent: ad }),
     satirlar.length ? el("ul", { className: "liste" }, ...satirlar) : el("p", { className: "soluk", textContent: bosMesaj }),
@@ -100,7 +97,7 @@ const Detay = (() => {
   // İki panel türü. al: API'den veri, icerik: ekran, metin: sesli okuma, noktalar: haritada görünecek yerler.
   const TURLER = {
     yerlesim: {
-      al: (id) => api("/yerlesimler/" + encodeURIComponent(id)),
+      al: yerlesimGetir,
       metin: yerlesimMetni,
       noktalar: (y) => [y.id],
       icerik: (y) => [
@@ -114,7 +111,7 @@ const Detay = (() => {
           ...(y.nufus == null ? [] : [["Nüfus", sayi(y.nufus)]]),
           ["Hastane", y.hastane ? "Var" : "Yok"],
         ]),
-        ...bolum(`Bağlı yollar (${y.bagli_yollar.length})`, y.bagli_yollar.map((r) => listeSatiri(
+        ...bolum(`Bağlı yollar (${y.bagli_yollar.length}), saat ${Saat.gosterilen()}:00`, y.bagli_yollar.map((r) => listeSatiri(
           `${r.komsu_ad} yolu`, `${sayi(r.uzunluk_km)} km, ${TIP[r.tip]}`, () => ac("yol", r.id), rozet(r.durum), "detay-yol:" + r.id)),
           "Bu yerleşime bağlı yol yok."),
         ...bolum(`Komşu yerleşimler (${y.komsular.length})`, y.komsular.map((k) => listeSatiri(
@@ -124,10 +121,14 @@ const Detay = (() => {
     },
     yol: {
       al: async (id) => {
-        const adres = "/yollar/" + encodeURIComponent(id);
-        // Geçmiş alınamazsa yol bilgisi yine gösterilir.
-        const [yol, gecmis] = await Promise.all([api(adres), api(adres + "/gecmis").catch(() => null)]);
-        return { ...yol, gecmis };
+        const kimlik = encodeURIComponent(id);
+        const onceki = riskler.get(id);
+        const [yol, gecmis] = await Promise.all([
+          api(`/risk/${kimlik}?saat=${Saat.gosterilen() ?? Saat.secili()}`), // haritadaki saatle aynı
+          api(`/yollar/${kimlik}/gecmis`).catch(() => null), // geçmiş alınamazsa yol bilgisi yine gösterilir
+        ]);
+        // Beklerken harita yenilendiyse (ör. saat değişti) ondaki kayıt daha günceldir.
+        return { ...(riskler.get(id) === onceki ? yol : riskler.get(id)), gecmis };
       },
       metin: yolMetni,
       noktalar: (y) => [y.baslangic, y.bitis],
@@ -142,9 +143,10 @@ const Detay = (() => {
           ["En yüksek nokta", sayi(y.en_yuksek_rakim_m) + " m"],
           ["Hava bölgesi", y.hava_bolgesi],
         ]),
+        riskBolumu(y),
         ...bolum("Uçlar", [y.baslangic, y.bitis].map((u) =>
           listeSatiri(yerAdi(u), "Detayı aç", () => ac("yerlesim", u), null, "detay-yer:" + u)), ""),
-        el("h3", { textContent: "Durumu değiştir" }),
+        el("h3", { textContent: "Manuel durumu değiştir" }),
         durumFormu(y),
         ...bolum("Durum geçmişi", (y.gecmis ?? []).map(gecmisSatiri).reverse(),
           y.gecmis ? "Henüz değişiklik yok." : "Geçmiş alınamadı."),
@@ -157,6 +159,10 @@ const Detay = (() => {
   const durumSecenekleri = (simdiki) => Object.keys(DURUM).filter((d) => d !== simdiki)
     .map((d) => el("option", { value: d, textContent: DURUM[d] }));
 
+  const manuelDurumYazisi = (y) =>
+    `Şu anki manuel durum: ${DURUM[y.manuel_durum]}. Buradaki seçim, havaya göre hesaplanan durumu değiştirmez.`;
+
+  // Form yalnızca elle verilen durumu değiştirir; saate göre hesaplanan durum veritabanına yazılmaz.
   function durumFormu(y) {
     const baskasiDegistirdi = el("p", { className: "uyari-kutusu", hidden: true });
     const hata = el("p", { className: "hata", hidden: true });
@@ -164,7 +170,8 @@ const Detay = (() => {
     const dugme = el("button", { className: "birincil", textContent: "Durumu değiştir" });
     const form = el("form", {},
       baskasiDegistirdi,
-      el("label", {}, "Yeni durum", el("select", { name: "yeni_durum", required: true }, ...durumSecenekleri(y.durum))),
+      el("p", { className: "soluk", textContent: manuelDurumYazisi(y) }),
+      el("label", {}, "Yeni manuel durum", el("select", { name: "yeni_durum", required: true }, ...durumSecenekleri(y.manuel_durum))),
       el("label", {}, "Değiştiren", el("input", { name: "degistiren", required: true, placeholder: "Ad soyad" })),
       el("label", {}, "Gerekçe", el("input", { name: "gerekce", required: true, placeholder: "Örn. tipi, görüş yok" })),
       hata, dugme);
@@ -191,20 +198,21 @@ const Detay = (() => {
     return form;
   }
 
-  // Yolun durumunu bu arada başkası değiştirdi. Yazılanlar kalır, yalnızca seçenekler yenilenir.
+  // Yolun manuel durumunu bu arada başkası değiştirdi. Yazılanlar kalır, yalnızca seçenekler yenilenir.
   // Seçili durum artık yolun kendi durumuysa seçim boşaltılır; sessizce başka bir duruma kaysaydı
   // kullanıcı istemediği bir değişikliği gönderebilirdi.
   function formuGuncelle(yol) {
     const form = panel.querySelector("form");
     if (form.querySelector(".birincil").disabled) return; // gönderiliyor: değişiklik kullanıcının kendisinin
     const secim = form.yeni_durum;
-    const secilen = secim.value === yol.durum ? "" : secim.value;
+    const secilen = secim.value === yol.manuel_durum ? "" : secim.value;
     secim.replaceChildren(
       ...(secilen ? [] : [el("option", { value: "", textContent: "Yeniden seçin" })]),
-      ...durumSecenekleri(yol.durum));
+      ...durumSecenekleri(yol.manuel_durum));
     secim.value = secilen;
+    form.querySelector(".soluk").textContent = manuelDurumYazisi(yol);
     const not = form.querySelector(".uyari-kutusu");
-    not.textContent = `Bu yolun durumu az önce ${DURUM[yol.durum]} olarak değiştirildi.`
+    not.textContent = `Bu yolun manuel durumu az önce ${DURUM[yol.manuel_durum]} olarak değiştirildi.`
       + (secilen ? "" : " Yeni durumu yeniden seçin.");
     not.hidden = false;
     if (!secilen) duyur("Formdaki durum seçimi boşaltıldı, yeniden seçin.");

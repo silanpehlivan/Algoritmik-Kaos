@@ -231,7 +231,7 @@ def test_metinsel_harita_butun_veriyi_listeler(sayfa, sunucu):
     expect(sayfa.locator("#metin-yollar .satir")).to_have_count(30)
     adlar = {y["id"]: y["ad"] for y in sunucu.al("/yerlesimler")}
     metin = sayfa.locator("#metin-yollar").inner_text()
-    for y in sunucu.al("/yollar"):
+    for y in sunucu.al("/risk?saat=07"):  # açılış saati
         assert (f"{adlar[y['baslangic']]} – {adlar[y['bitis']]}: {y['uzunluk_km']:g} kilometre, "
                 f"{y['tip']}, {DURUM[y['durum']]}.") in metin
 
@@ -255,8 +255,9 @@ def test_metinsel_haritada_secilen_yerlesim_api_ile_ayni(sayfa, sunucu):
     metin = sayfa.locator("#metin-secilen").inner_text()
     assert "Seçilen yerleşim: Tatvan" in metin and "Rakım: 1650 metre" in metin and "Hastane: Var" in metin
     detay = sunucu.al("/yerlesimler/TAT")
+    risk = {y["id"]: y["durum"] for y in sunucu.al("/risk?saat=07")}
     for y in detay["bagli_yollar"]:
-        assert f"{y['komsu_ad']}: {y['uzunluk_km']:g} kilometre, {y['tip']}, {DURUM[y['durum']]}." in metin
+        assert f"{y['komsu_ad']}: {y['uzunluk_km']:g} kilometre, {y['tip']}, {DURUM[risk[y['id']]]}." in metin
     sayfa.locator("#metin-secilen .satir", has_text="Bu yerleşimi seç").first.click()
     expect(sayfa.locator("#metin-secilen h3")).to_have_text(f"Seçilen yerleşim: {detay['komsular'][0]['ad']}")
 

@@ -35,8 +35,6 @@ const MetinHarita = (() => {
   });
   form.addEventListener("submit", (olay) => olay.preventDefault());
 
-  const al = (id) => api("/yerlesimler/" + encodeURIComponent(id));
-
   const icerik = (y) => [
     el("h3", { textContent: `Seçilen yerleşim: ${y.ad}`, tabIndex: -1 }),
     Ses.denetim(() => yerlesimMetni(secilen)),
@@ -45,7 +43,7 @@ const MetinHarita = (() => {
       ...(y.nufus == null ? [] : [`Nüfus: ${y.nufus}`]),
       `Konum: ${olcu(y.lat)} kuzey, ${olcu(y.lon)} doğu`, `Hastane: ${y.hastane ? "Var" : "Yok"}`,
     ].flatMap((satir) => [satir, el("br")])),
-    el("h4", { textContent: `Bağlı yollar (${y.bagli_yollar.length})` }),
+    el("h4", { textContent: `Bağlı yollar (${y.bagli_yollar.length}), saat ${Saat.gosterilen()}:00` }),
     el("ul", { className: "liste cerceve" }, ...y.bagli_yollar.map((r) =>
       listeSatiri(yolCumlesi(r, r.komsu_ad), "Yol detayını aç", () => Detay.yol(r.id), null, "metin-yol:" + r.id))),
     el("h4", { textContent: `Komşu yerleşimler (${y.komsular.length})` }),
@@ -62,7 +60,7 @@ const MetinHarita = (() => {
     }
     Ses.durdur();
     try {
-      const y = await al(id);
+      const y = await yerlesimGetir(id);
       if (istek !== sonIstek) return;
       secilen = y;
       kutu.replaceChildren(...icerik(y));
@@ -79,7 +77,7 @@ const MetinHarita = (() => {
     const onceki = secilen;
     const istek = ++sonYenileme;
     if (!onceki) return;
-    const y = await al(onceki.id).catch(() => null);
+    const y = await yerlesimGetir(onceki.id).catch(() => null);
     // Alınamadıysa eldeki bilgi kalır. Bu arada başka yerleşim seçildiyse yanıt artık eskidir.
     if (!y || onceki !== secilen || istek !== sonYenileme) return;
     secilen = y;
@@ -87,8 +85,9 @@ const MetinHarita = (() => {
     Ses.bilgiYenilendi();
   }
 
-  // Bütün yollar, duruma göre gruplanmış. Yol durumları değişince uygulama.js çağırır.
+  // Bütün yollar, duruma göre gruplanmış. Saat ya da yol durumları değişince uygulama.js çağırır.
   function yollariYaz(yollar) {
+    $("#metin-yol-baslik").textContent = `Yolların durumu, saat ${Saat.gosterilen()}:00`;
     const gruplar = ["kapali", "riskli", "acik"].flatMap((d) => {
       const grup = yollar.filter((y) => y.durum === d);
       return [

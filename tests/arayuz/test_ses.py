@@ -42,8 +42,9 @@ def test_kendiliginden_baslamaz_istenince_bastan_sona_okur(sayfa, sunucu):
     assert metin[0] == "Seçilen yerleşim: Tatvan."
     assert "Hastane: Var." in metin
     durum = {"acik": "açık", "riskli": "riskli", "kapali": "kapalı"}
+    risk = {y["id"]: y["durum"] for y in sunucu.al("/risk?saat=07")}  # açılış saati
     for yol in sunucu.al("/yerlesimler/TAT")["bagli_yollar"]:
-        assert f"{yol['komsu_ad']}: {yol['uzunluk_km']:g} kilometre, {yol['tip']}, {durum[yol['durum']]}." in metin
+        assert f"{yol['komsu_ad']}: {yol['uzunluk_km']:g} kilometre, {yol['tip']}, {durum[risk[yol['id']]]}." in metin
     assert metin[-1].startswith("Komşu yerleşimler: ")
     assert set(sayfa.evaluate("sahteSes.diller")) == {"tr-TR"}
     expect(kutu.locator(".ses-denetim")).to_contain_text("Okuma tamamlandı.")

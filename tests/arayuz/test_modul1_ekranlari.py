@@ -31,7 +31,7 @@ def isaret_konumlari(sayfa):
 # ---------- 1.4 harita ----------
 
 def test_harita_gercek_veriyi_cizer(sayfa, sunucu):
-    yollar = sunucu.al("/yollar")
+    yollar = sunucu.al("/risk?saat=07")  # açılış saati
     assert Counter(cizgi_renkleri(sayfa)) == Counter(RENK[y["durum"]] for y in yollar)
     assert len(yollar) == 30  # her çift yönlü yol bir kez
     assert sayfa.locator("#harita .isaret.merkez.hastane").count() == 7
@@ -146,7 +146,7 @@ def test_yol_suzgecleri(sayfa, sunucu, suzgec):
     sayfa.click("[data-sekme=yollar]")
     for alan, deger in suzgec.items():
         sayfa.select_option(f"#yol-filtre [name={alan}]", deger)
-    beklenen = [y for y in sunucu.al("/yollar") if all(y[a] == d for a, d in suzgec.items())]
+    beklenen = [y for y in sunucu.al("/risk?saat=07") if all(y[a] == d for a, d in suzgec.items())]
     assert 0 < len(beklenen) < 30
     expect(sayfa.locator("#yol-liste .satir")).to_have_count(len(beklenen))
 
@@ -156,16 +156,22 @@ def test_yol_suzgecleri(sayfa, sunucu, suzgec):
 def test_yerlesim_detayi_api_ile_ayni_ve_komsuya_gecilir(sayfa, sunucu):
     sayfa.locator("#harita .isaret[title=Tatvan]").click()
     detay = sunucu.al("/yerlesimler/TAT")
+    risk = {y["id"]: y["durum"] for y in sunucu.al("/risk?saat=07")}
     satirlar = sayfa.locator("#detay ul.liste")
     expect(satirlar.nth(0).locator(".satir")).to_contain_text([
-        re.compile(f"{y['komsu_ad']} yolu.*{y['uzunluk_km']:g} km.*{DURUM[y['durum']]}", re.IGNORECASE | re.DOTALL)
+        re.compile(f"{y['komsu_ad']} yolu.*{y['uzunluk_km']:g} km.*{DURUM[risk[y['id']]]}", re.IGNORECASE | re.DOTALL)
         for y in detay["bagli_yollar"]])
     expect(satirlar.nth(1).locator(".satir")).to_contain_text([k["ad"] for k in detay["komsular"]])
     satirlar.nth(1).locator(".satir").first.click()
     expect(sayfa.locator("#detay h2")).to_have_text(detay["komsular"][0]["ad"])
 
 
+def kapali_sayisi(sunucu):
+    return sum(y["durum"] == "kapali" for y in sunucu.al("/risk?saat=07"))
+
+
 def test_durum_degisince_harita_liste_ve_gecmis_guncellenir(sayfa, sunucu):
+    kapali = kapali_sayisi(sunucu)
     sayfa.click("[data-sekme=yollar]")
     sayfa.click('[data-anahtar="yol:Y05"]')
     sayfa.select_option("#detay [name=yeni_durum]", "kapali")
@@ -176,8 +182,8 @@ def test_durum_degisince_harita_liste_ve_gecmis_guncellenir(sayfa, sunucu):
     expect(sayfa.locator("#detay .kayit")).to_contain_text("Açık → Kapalı: <img src=x onerror=alert(1)>")
     assert sayfa.locator("#detay .kayit img").count() == 0  # gerekçe yazı olarak kalır, çalışmaz
     expect(sayfa.locator('[data-anahtar="yol:Y05"] .rozet')).to_contain_text("Kapalı")
-    expect(sayfa.locator("#ozet")).to_contain_text("2 kapalı")
-    assert Counter(cizgi_renkleri(sayfa)) == Counter(RENK[y["durum"]] for y in sunucu.al("/yollar"))
+    expect(sayfa.locator("#ozet")).to_contain_text(f"{kapali + 1} kapalı")
+    assert Counter(cizgi_renkleri(sayfa)) == Counter(RENK[y["durum"]] for y in sunucu.al("/risk?saat=07"))
     (kayit,) = sunucu.al("/yollar/Y05/gecmis")
     assert (kayit["eski_durum"], kayit["yeni_durum"], kayit["degistiren"]) == ("acik", "kapali", "Merve")
 
@@ -206,6 +212,7 @@ def test_sunucu_hatasinda_tekrar_denenebilir(sayfa):
 
 def test_geciken_eski_yanit_yeni_durumu_ezmez(sayfa, sunucu, arka_plan_yenilemesi):
     bekletilen = []
+    kapali = kapali_sayisi(sunucu)
 
     def ilk_yaniti_beklet(rota):
         if bekletilen:
@@ -213,16 +220,16 @@ def test_geciken_eski_yanit_yeni_durumu_ezmez(sayfa, sunucu, arka_plan_yenilemes
         else:
             bekletilen.append((rota, rota.fetch()))
 
-    sayfa.route(re.compile(r"/api/yollar$"), ilk_yaniti_beklet)
-    with sayfa.expect_request(re.compile(r"/api/yollar$")):
+    sayfa.route(re.compile(r"/api/risk\?"), ilk_yaniti_beklet)
+    with sayfa.expect_request(re.compile(r"/api/risk\?")):
         arka_plan_yenilemesi(sayfa)
     while not bekletilen:
         sayfa.wait_for_timeout(20)
     sunucu.durum_degistir("Y05", "kapali")
     arka_plan_yenilemesi(sayfa)
-    expect(sayfa.locator("#ozet")).to_contain_text("2 kapalı")
+    expect(sayfa.locator("#ozet")).to_contain_text(f"{kapali + 1} kapalı")
 
     rota, eski_yanit = bekletilen[0]
     rota.fulfill(response=eski_yanit)
     sayfa.wait_for_timeout(200)
-    expect(sayfa.locator("#ozet")).to_contain_text("2 kapalı")
+    expect(sayfa.locator("#ozet")).to_contain_text(f"{kapali + 1} kapalı")

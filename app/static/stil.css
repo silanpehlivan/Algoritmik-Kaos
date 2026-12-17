@@ -88,11 +88,25 @@ header .ikincil { color: #fff; }
 .kontrast .rozet { color: #000; }
 .kontrast .rozet.acik { background: var(--acik); } .kontrast .rozet.riskli { background: var(--riskli); } .kontrast .rozet.kapali { background: var(--kapali); }
 
+/* ---------- harita görünümü ve saat seçici ---------- */
+.harita-ust { display: flex; flex-wrap: wrap; justify-content: space-between; background: var(--yuzey); border-bottom: 1px solid var(--buz-koyu); }
+.harita-ust .sekmeler { border: 0; }
+#saat-secici { display: flex; align-items: center; gap: .4rem; padding: .25rem .75rem; }
+#saat-secici label { font-size: 1rem; color: var(--yazi); }
+#saat { width: auto; margin: 0; font-weight: 600; }
+#saat-secici [data-adim] { width: 2.4rem; height: 2.4rem; border: 1px solid var(--kenar); border-radius: 5px; background: none; font-size: 1.4rem; line-height: 1; }
+#saat-secici [data-adim]:disabled { opacity: .5; cursor: default; }
+#saat-uyari { flex-basis: 100%; }
+#saat-uyari .mesaj { padding: .3rem .75rem; }
+
 /* ---------- görsel harita ---------- */
 #harita-alani { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 #gorsel-harita { position: relative; flex: 1; min-height: 0; }
 #harita { position: absolute; inset: 0; background: #d5e6f3; font: inherit; }
 .leaflet-tile-pane { filter: saturate(.35) opacity(.75); }
+/* Yeni saatin verisi 0,4 saniyede gelmezse ekrandaki eski saatin yolları soluklaşır. */
+#harita .leaflet-overlay-pane { transition: opacity .2s; }
+#harita[aria-busy=true] .leaflet-overlay-pane { opacity: .35; transition-delay: .4s; }
 #harita .leaflet-tooltip { padding: .2rem .5rem; color: #10294a; font-size: .85rem; }
 #harita .leaflet-bar a { width: 2.2rem; height: 2.2rem; line-height: 2.2rem; color: #10294a; }
 #harita .leaflet-control-attribution { font-size: .75rem; }
@@ -142,6 +156,11 @@ header .ikincil { color: #fff; }
 .kapat { position: absolute; top: .5rem; right: .5rem; width: 2.5rem; height: 2.5rem; border: 0; background: none; font-size: 1.5rem; line-height: 1; }
 dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .25rem 1rem; margin: .6rem 0 0; }
 dt { color: var(--soluk); } dd { margin: 0; overflow-wrap: anywhere; }
+.risk table { width: 100%; margin-top: .6rem; border-collapse: collapse; }
+.risk th, .risk td { padding: .3rem 0; border-top: 1px solid var(--buz-koyu); text-align: left; font-weight: 400; }
+.risk :is(th, td):last-child { text-align: right; }
+.risk thead th { border: 0; color: var(--soluk); font-size: .875rem; }
+.risk tfoot :is(th, td) { font-weight: 600; }
 .birincil { padding: .55rem; border: 0; border-radius: 5px; background: var(--mavi); color: #fff; font-weight: 600; }
 .kontrast .birincil { color: #000; }
 .birincil:disabled { opacity: .6; }
@@ -159,6 +178,7 @@ dt { color: var(--soluk); } dd { margin: 0; overflow-wrap: anywhere; }
 .dar #gorsel-harita { flex: none; height: max(20rem, 52dvh); }
 .dar #listeler { border: 0; }
 .dar #listeler .liste, .dar #metin-harita { overflow: visible; }
+.dar .harita-ust .sekmeler { flex: 1 0 100%; border-bottom: 1px solid var(--buz-koyu); }
 .dar #harita-alani .sekmeler button { flex: 1; padding-inline: .5rem; }
 .dar #metin-harita { padding-inline: .9rem; }
 .dar .filtre { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr)); }

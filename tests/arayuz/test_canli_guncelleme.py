@@ -32,7 +32,7 @@ def test_yol_paneli_durum_ve_gecmisi_gunceller(sayfa, sunucu, arka_plan_yenileme
 
     expect(sayfa.locator("#detay > .rozet")).to_contain_text("Kapalı")
     expect(sayfa.locator("#detay .kayit")).to_contain_text("Açık → Kapalı: Çığ düştü")
-    expect(sayfa.locator("#detay form")).to_contain_text("Bu yolun durumu az önce Kapalı olarak değiştirildi.")
+    expect(sayfa.locator("#detay form")).to_contain_text("Bu yolun manuel durumu az önce Kapalı olarak değiştirildi.")
 
 
 def test_yazilmakta_olan_form_ve_imlec_korunur(sayfa, sunucu, arka_plan_yenilemesi):
@@ -144,7 +144,7 @@ def test_metinsel_harita_guncellenir_odak_kalir(sayfa, sunucu, arka_plan_yenilem
 
     expect(satir).to_contain_text("Ahlat: 40 kilometre, asfalt, kapalı.")
     assert sayfa.evaluate("document.activeElement === window.odaktaki")
-    kapali = sum(y["durum"] == "kapali" for y in sunucu.al("/yollar"))
+    kapali = sum(y["durum"] == "kapali" for y in sunucu.al("/risk?saat=07"))
     expect(sayfa.locator("#metin-yollar")).to_contain_text(f"Kapalı yollar ({kapali})")
 
 
@@ -160,11 +160,12 @@ def test_gruptaki_odak_yol_baska_gruba_gecince_izlenir(sayfa, sunucu, arka_plan_
 def test_suzgece_uymayan_kayit_dusunce_odak_listede_kalir(sayfa, sunucu, arka_plan_yenilemesi):
     sayfa.click("[data-sekme=yollar]")
     sayfa.select_option("#yol-filtre [name=durum]", "acik")
-    expect(sayfa.locator("#yol-liste .satir")).to_have_count(27)
+    acik = len(sunucu.al("/risk?saat=07&durum=acik"))
+    expect(sayfa.locator("#yol-liste .satir")).to_have_count(acik)
     sayfa.focus('[data-anahtar="yol:Y05"]')
     sunucu.durum_degistir("Y05", "kapali")
     arka_plan_yenilemesi(sayfa)
-    expect(sayfa.locator("#yol-liste .satir")).to_have_count(26)
+    expect(sayfa.locator("#yol-liste .satir")).to_have_count(acik - 1)
     assert sayfa.evaluate("document.querySelector('#yol-liste').contains(document.activeElement)")
 
 
@@ -205,15 +206,18 @@ def test_art_arda_duyurular_birbirini_silmez(sayfa, sunucu, arka_plan_yenilemesi
 def test_s1_toplu_kapatma_acik_ekranlara_yansir(sayfa, sunucu, arka_plan_yenilemesi):
     """AKOM listesi 7 yolu birden kapatır: ekran açıkken hepsi görünür, duyuru kısa kalır."""
     yol_panelini_ac(sayfa, "Y08")
+    once = {y["id"] for y in sunucu.al("/risk?saat=07&durum=kapali")}
     sunucu.gonder("POST", "/kapatmalar", json.loads(S1_LISTESI.read_text(encoding="utf-8")))
+    sonra = {y["id"] for y in sunucu.al("/risk?saat=07&durum=kapali")}
     arka_plan_yenilemesi(sayfa)
 
-    expect(sayfa.locator("#ozet")).to_contain_text("8 kapalı")
-    expect(sayfa.locator("#duyuru")).to_contain_text("7 yolun durumu değişti.")
+    expect(sayfa.locator("#ozet")).to_contain_text(f"{len(sonra)} kapalı")
+    assert len(sonra - once) > 3  # listedekilerin bir kısmı 07:00'de hava yüzünden zaten kapalı
+    expect(sayfa.locator("#duyuru")).to_contain_text(f"{len(sonra - once)} yolun durumu değişti.")
     expect(sayfa.locator("#detay > .rozet")).to_contain_text("Kapalı")
     expect(sayfa.locator("#detay .kayit")).to_contain_text("AKOM")
     sayfa.click("[data-gorunum=metin]")
-    expect(sayfa.locator("#metin-yollar")).to_contain_text("Kapalı yollar (8)")
+    expect(sayfa.locator("#metin-yollar")).to_contain_text(f"Kapalı yollar ({len(sonra)})")
 
 
 def test_sekmeye_donunce_beklemeden_yenilenir(sayfa, sunucu):
