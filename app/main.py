@@ -16,7 +16,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.db import connect, init_schema
 from app.erisim import rapor as erisim_raporu
-from app.hava import hava_listesi
+from app.hava import GecersizSaat, hava_listesi, saat_coz
+from app.risk import tum_yollarin_riski, yol_riski
 from app.kapatma import BilinmeyenYol, kapatmalari_uygula
 
 Durum = Literal["acik", "riskli", "kapali"]
@@ -249,6 +250,31 @@ def hava_verisi(ilce: str | None = None, saat: str | None = None):
     try:
         return hava_listesi(ilce, saat)
     except ValueError as e:
+        raise HTTPException(400, str(e))
+
+
+# ---------- Modül 2: risk motoru ----------
+
+@app.get("/api/risk")
+def risk_listesi(saat: str, durum: Durum | None = None):
+    """İster 2.2: verilen saatte tüm yolların risk skoru, etken dökümü ve durumu.
+
+    `durum` manuel durum kurallarından sonraki son durumdur; `?durum=` ile süzülebilir.
+    """
+    try:
+        sonuc = tum_yollarin_riski(conn, saat)
+    except GecersizSaat as e:
+        raise HTTPException(400, str(e))
+    return [r for r in sonuc if durum is None or r["durum"] == durum]
+
+
+@app.get("/api/risk/{yol_id}")
+def yol_risk_detayi(yol_id: str, saat: str):
+    """İster 2.2: tek yolun verilen saatteki risk skoru ve durumu."""
+    yol = yol_getir(yol_id)
+    try:
+        return yol_riski(yol, saat_coz(saat))
+    except GecersizSaat as e:
         raise HTTPException(400, str(e))
 
 
