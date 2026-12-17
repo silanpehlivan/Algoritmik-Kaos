@@ -61,12 +61,15 @@ class Sunucu:
         with urllib.request.urlopen(f"{self.adres}/api{yol}", timeout=10) as yanit:
             return json.load(yanit)
 
-    def durum_degistir(self, yol_id, yeni_durum, degistiren="Başka Yetkili", gerekce="Çığ düştü"):
-        govde = {"yeni_durum": yeni_durum, "degistiren": degistiren, "gerekce": gerekce}
+    def gonder(self, metot, yol, govde):
         istek = urllib.request.Request(
-            f"{self.adres}/api/yollar/{yol_id}/durum", method="PATCH",
+            f"{self.adres}/api{yol}", method=metot,
             data=json.dumps(govde).encode(), headers={"Content-Type": "application/json"})
         urllib.request.urlopen(istek, timeout=10).close()
+
+    def durum_degistir(self, yol_id, yeni_durum, degistiren="Başka Yetkili", gerekce="Çığ düştü"):
+        self.gonder("PATCH", f"/yollar/{yol_id}/durum",
+                    {"yeni_durum": yeni_durum, "degistiren": degistiren, "gerekce": gerekce})
 
 
 def veriyi_kur(db):
@@ -149,6 +152,13 @@ def sayfa_ac(tarayici, sunucu):
         sayfa.clock.install()  # 15 saniyelik yenilemeyi beklemeden ileri sarabilmek için
         sayfa.goto(sunucu.adres)
         sayfa.locator("#yerlesim-liste .satir").first.wait_for()
+        # Açılıştaki yakınlaştırma animasyonu bitsin; o sırada Leaflet tıklamaları yok sayar.
+        sayfa.wait_for_function("""() => {
+            const yer = document.querySelector("#harita .isaret").getBoundingClientRect().x;
+            const durdu = window.oncekiYer === yer;
+            window.oncekiYer = yer;
+            return durdu;
+        }""", polling=150)
         return sayfa
 
     yield ac

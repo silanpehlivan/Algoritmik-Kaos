@@ -114,7 +114,6 @@ def test_baglanti_donunce_altlik_kendiliginden_gelir(sayfa_ac):
             rota.abort()
 
     sayfa = sayfa_ac(karolar=karo)
-    expect(sayfa.locator("#harita .leaflet-zoom-anim")).to_have_count(0)  # açılış animasyonu bitsin
     sayfa.context.set_offline(True)
     sayfa.get_by_role("button", name="Uzaklaştır").click()
     expect(sayfa.locator("#altlik-uyari")).to_contain_text("internet bağlantısı yok")

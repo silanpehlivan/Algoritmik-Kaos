@@ -1,8 +1,11 @@
 """Başka bir yetkili yol durumunu değiştirince açık ekranlar güncellenir;
 kullanıcının klavye odağı, yazmakta olduğu form ve kaydırma konumu yerinde kalır."""
+import json
 import re
 
 import pytest
+
+from app.kapatma import VARSAYILAN_DOSYA as S1_LISTESI
 
 sync_api = pytest.importorskip("playwright.sync_api", reason="requirements-arayuz-test.txt kurulu değil")
 expect = sync_api.expect
@@ -197,6 +200,20 @@ def test_art_arda_duyurular_birbirini_silmez(sayfa, sunucu, arka_plan_yenilemesi
     arka_plan_yenilemesi(sayfa)
     expect(sayfa.locator("#duyuru")).to_contain_text("Tatvan – Ahlat yolu artık kapalı.")
     expect(sayfa.locator("#duyuru")).to_contain_text("yeniden seçin")
+
+
+def test_s1_toplu_kapatma_acik_ekranlara_yansir(sayfa, sunucu, arka_plan_yenilemesi):
+    """AKOM listesi 7 yolu birden kapatır: ekran açıkken hepsi görünür, duyuru kısa kalır."""
+    yol_panelini_ac(sayfa, "Y08")
+    sunucu.gonder("POST", "/kapatmalar", json.loads(S1_LISTESI.read_text(encoding="utf-8")))
+    arka_plan_yenilemesi(sayfa)
+
+    expect(sayfa.locator("#ozet")).to_contain_text("8 kapalı")
+    expect(sayfa.locator("#duyuru")).to_contain_text("7 yolun durumu değişti.")
+    expect(sayfa.locator("#detay > .rozet")).to_contain_text("Kapalı")
+    expect(sayfa.locator("#detay .kayit")).to_contain_text("AKOM")
+    sayfa.click("[data-gorunum=metin]")
+    expect(sayfa.locator("#metin-yollar")).to_contain_text("Kapalı yollar (8)")
 
 
 def test_sekmeye_donunce_beklemeden_yenilenir(sayfa, sunucu):
