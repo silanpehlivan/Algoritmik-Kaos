@@ -1,0 +1,213 @@
+{
+  "merkezler": [
+    {
+      "id": "M1",
+      "ad": "Bitlis Merkez",
+      "ilce": "Merkez",
+      "rakim_m": 1545,
+      "lat": 38.401,
+      "lon": 42.108,
+      "hastane": true
+    },
+    {
+      "id": "M2",
+      "ad": "Tatvan",
+      "ilce": "Tatvan",
+      "rakim_m": 1665,
+      "lat": 38.507,
+      "lon": 42.281,
+      "hastane": true
+    },
+    {
+      "id": "M3",
+      "ad": "Ahlat",
+      "ilce": "Ahlat",
+      "rakim_m": 1720,
+      "lat": 38.752,
+      "lon": 42.494,
+      "hastane": true
+    },
+    {
+      "id": "M4",
+      "ad": "Adilcevaz",
+      "ilce": "Adilcevaz",
+      "rakim_m": 1680,
+      "lat": 38.804,
+      "lon": 42.728,
+      "hastane": true
+    },
+    {
+      "id": "M5",
+      "ad": "Güroymak",
+      "ilce": "Güroymak",
+      "rakim_m": 1360,
+      "lat": 38.578,
+      "lon": 42.023,
+      "hastane": true
+    },
+    {
+      "id": "M6",
+      "ad": "Hizan",
+      "ilce": "Hizan",
+      "rakim_m": 1300,
+      "lat": 38.224,
+      "lon": 42.425,
+      "hastane": true
+    },
+    {
+      "id": "M7",
+      "ad": "Mutki",
+      "ilce": "Mutki",
+      "rakim_m": 1650,
+      "lat": 38.41,
+      "lon": 41.92,
+      "hastane": true
+    }
+  ],
+  "koyler": [
+    {
+      "id": "K1",
+      "ad": "Karakaya (örnek)",
+      "ilce": "Merkez",
+      "rakim_m": 1676,
+      "lat": 38.5085,
+      "lon": 42.0828,
+      "nufus": 317
+    },
+    {
+      "id": "K2",
+      "ad": "Yelkesen (örnek)",
+      "ilce": "Tatvan",
+      "rakim_m": 1539,
+      "lat": 38.5841,
+      "lon": 42.1836,
+      "nufus": 357
+    },
+    {
+      "id": "K3",
+      "ad": "Kayalık (örnek)",
+      "ilce": "Ahlat",
+      "rakim_m": 2039,
+      "lat": 38.6835,
+      "lon": 42.3946,
+      "nufus": 1832
+    },
+    {
+      "id": "K4",
+      "ad": "Soğukpınar (örnek)",
+      "ilce": "Adilcevaz",
+      "rakim_m": 1551,
+      "lat": 38.7418,
+      "lon": 42.7403,
+      "nufus": 362
+    },
+    {
+      "id": "K5",
+      "ad": "Akçaağaç (örnek)",
+      "ilce": "Güroymak",
+      "rakim_m": 1739,
+      "lat": 38.4877,
+      "lon": 41.9566,
+      "nufus": 373
+    },
+    {
+      "id": "K6",
+      "ad": "Taşlıdere (örnek)",
+      "ilce": "Hizan",
+      "rakim_m": 1690,
+      "lat": 38.2445,
+      "lon": 42.3169,
+      "nufus": 1025
+    },
+    {
+      "id": "K7",
+      "ad": "Kardere (örnek)",
+      "ilce": "Mutki",
+      "rakim_m": 1497,
+      "lat": 38.4236,
+      "lon": 41.832,
+      "nufus": 1836
+    },
+    {
+      "id": "K8",
+      "ad": "Yüceyurt (örnek)",
+      "ilce": "Merkez",
+      "rakim_m": 1492,
+      "lat": 38.4108,
+      "lon": 42.125,
+      "nufus": 860
+    },
+    {
+      "id": "K9",
+      "ad": "Ilıcak (örnek)",
+      "ilce": "Tatvan",
+      "rakim_m": 1570,
+      "lat": 38.5266,
+      "lon": 42.3143,
+      "nufus": 1645
+    },
+    {
+      "id": "K10",
+      "ad": "Dumanlı (örnek)",
+      "ilce": "Ahlat",
+      "rakim_m": 1619,
+      "lat": 38.7635,
+      "lon": 42.3891,
+      "nufus": 364
+    },
+    {
+      "id": "K11",
+      "ad": "Beyazçay (örnek)",
+      "ilce": "Adilcevaz",
+      "rakim_m": 2113,
+      "lat": 38.7334,
+      "lon": 42.7713,
+      "nufus": 1871
+    },
+    {
+      "id": "K12",
+      "ad": "Ardıçlı (örnek)",
+      "ilce": "Güroymak",
+      "rakim_m": 1481,
+      "lat": 38.5697,
+      "lon": 42.1246,
+      "nufus": 1601
+    },
+    {
+      "id": "K13",
+      "ad": "Kuzgun (örnek)",
+      "ilce": "Hizan",
+      "rakim_m": 1406,
+      "lat": 38.1636,
+      "lon": 42.3481,
+      "nufus": 1119
+    },
+    {
+      "id": "K14",
+      "ad": "Yamaçlı (örnek)",
+      "ilce": "Mutki",
+      "rakim_m": 1533,
+      "lat": 38.4279,
+      "lon": 41.926,
+      "nufus": 1526
+    },
+    {
+      "id": "K15",
+      "ad": "Boranlı (örnek)",
+      "ilce": "Merkez",
+      "rakim_m": 1804,
+      "lat": 38.3501,
+      "lon": 42.2232,
+      "nufus": 603
+    },
+    {
+      "id": "K16",
+      "ad": "Çamlıyol (örnek)",
+      "ilce": "Tatvan",
+      "rakim_m": 1989,
+      "lat": 38.4873,
+      "lon": 42.3427,
+      "nufus": 742
+    }
+  ]
+}
