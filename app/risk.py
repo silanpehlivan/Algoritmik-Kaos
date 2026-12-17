@@ -12,12 +12,20 @@ Puanlar toplanır:
 Skor 0–2 açık, 3–4 riskli, 5 ve üzeri kapalı.
 Manuel durum (yollar.durum): elle kapalı yapılan yol hava ne olursa olsun kapalı;
 elle riskli işaretlenen yol skoru ne olursa olsun en az riskli.
+
+Hava normalde data/hava.json'dan okunur. İster 3.5 için hava kayıtları dışarıdan da
+verilebilir (ajanın elindeki son bilinen hava): `hava_kayitlari` = {ilçe: kayıt}.
+Puanlar ve durumlar yine burada, aynı kurallarla hesaplanır.
 """
 from app.hava import hava, saat_coz
 
 TIP_PUANI = {"asfalt": 0, "stabilize": 1, "toprak": 2}
 SIRA = {"acik": 0, "riskli": 1, "kapali": 2}
 YOL_ALANLARI = ("id", "baslangic", "bitis", "uzunluk_km", "tip", "en_yuksek_rakim_m", "hava_bolgesi")
+
+
+class EksikHava(ValueError):
+    """Dışarıdan verilen hava kayıtlarında bazı yolların ilçesi yok."""
 
 
 def kar_puani(kar_cm: float) -> int:
@@ -64,9 +72,13 @@ def son_durum(hesaplanan: str, manuel: str) -> str:
     return hesaplanan
 
 
-def yol_riski(yol: dict, saat: int) -> dict:
-    """Bir yolun verilen saatteki skoru ve durumu. `yol` yollar tablosundan bir satır."""
-    kayit = hava(yol["hava_bolgesi"], saat)
+def yol_riski(yol: dict, saat: int, kayit: dict | None = None) -> dict:
+    """Bir yolun verilen saatteki skoru ve durumu. `yol` yollar tablosundan bir satır.
+
+    `kayit` verilirse (kar_cm, ruzgar_kmh, sicaklik_c) hava.json yerine o kullanılır.
+    """
+    if kayit is None:
+        kayit = hava(yol["hava_bolgesi"], saat)
     dokum = etkenler(yol, kayit)
     skor = sum(dokum.values())
     hesaplanan = skordan_durum(skor)
@@ -82,12 +94,22 @@ def yol_riski(yol: dict, saat: int) -> dict:
     }
 
 
-def tum_yollarin_riski(conn, saat: str | int) -> list[dict]:
-    """Veritabanındaki tüm yollar için `yol_riski`. Saat '07', '7', '07:00' ya da 7 olabilir."""
+def tum_yollarin_riski(conn, saat: str | int, hava_kayitlari: dict[str, dict] | None = None) -> list[dict]:
+    """Veritabanındaki tüm yollar için `yol_riski`. Saat '07', '7', '07:00' ya da 7 olabilir.
+
+    `hava_kayitlari` ({ilçe: kayıt}) verilirse hava.json yerine o kullanılır; her yolun
+    ilçesi bulunmalıdır, eksikse EksikHava.
+    """
     s = saat_coz(saat)
-    return [yol_riski(dict(y), s) for y in conn.execute("SELECT * FROM yollar ORDER BY id")]
+    yollar = [dict(y) for y in conn.execute("SELECT * FROM yollar ORDER BY id")]
+    if hava_kayitlari is None:
+        return [yol_riski(y, s) for y in yollar]
+    eksik = sorted({y["hava_bolgesi"] for y in yollar} - set(hava_kayitlari))
+    if eksik:
+        raise EksikHava(f"Hava kaydı eksik ilçe: {', '.join(eksik)}")
+    return [yol_riski(y, s, hava_kayitlari[y["hava_bolgesi"]]) for y in yollar]
 
 
-def yol_durumlari(conn, saat: str | int) -> dict[str, str]:
+def yol_durumlari(conn, saat: str | int, hava_kayitlari: dict[str, dict] | None = None) -> dict[str, str]:
     """Rota (2.3) için: {yol_id: o saatteki son durum}."""
-    return {r["id"]: r["durum"] for r in tum_yollarin_riski(conn, saat)}
+    return {r["id"]: r["durum"] for r in tum_yollarin_riski(conn, saat, hava_kayitlari)}
