@@ -56,6 +56,28 @@ Testler geçici bir veritabanı kullanır, `kis_kalkani.db`'ye dokunmaz. `tests/
 
 CI (2.7): `.github/workflows/testler.yml` her push'ta ve her Pull Request'te testleri GitHub Actions üzerinde Python 3.10 ve 3.13 ile çalıştırır. Sonuçlar repodaki Actions sekmesinde görünür.
 
+## Canlı demo (Render)
+
+İnternetten açılan demo, Render'da ücretsiz bir web servisi (Web Service, Python 3, Free) olarak çalışır.
+
+- **Build command:** `pip install -r requirements.txt`
+- **Start command:** `python -m uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+
+| Ortam değişkeni | Değer | Neden |
+|---|---|---|
+| `KK_DEMO` | `1` | Demo modu (`app/demo.py`) |
+| `KK_DB` | `/tmp/kis_kalkani_demo.db` | Ayrı demo veritabanı; adında `demo` geçmeli |
+| `PYTHON_VERSION` | `3.13.18` | CI'ın sınadığı sürüm; Render'ın varsayılanı 3.14 |
+| `WEB_CONCURRENCY` | `1` | Demo veritabanını tek süreç kurar |
+
+Demo modunda:
+
+- Demo veritabanı her açılışta silinir, yarışma verisi ve S1 kapatma listesiyle yeniden kurulur. Sonuç `python -m app.seed` ve `python -m app.kapatma` ile aynıdır. Gerçek `kis_kalkani.db` repoda yoktur, demoya yüklenmez.
+- API salt okunurdur: veriyi değiştiren istekler (PATCH, POST, PUT, DELETE) 403 döner. Manuel durum değiştirme yalnızca yerel kurulumda çalışır.
+- Render her serviste `RENDER=true` verir. `KK_DEMO` unutulsa da demo modu açılır; yazılabilir bir sunucu için `KK_DEMO=0` gerekir.
+
+Ücretsiz servis 15 dakika istek almazsa uyur; sonraki ilk açılış yaklaşık bir dakika sürer.
+
 ## API
 
 Hatalar her zaman `{"hata": "..."}` biçimindedir.
