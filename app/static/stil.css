@@ -3,12 +3,12 @@
 :root {
   --lacivert: #10294a; --mavi: #1d5c9c; --buz: #e6f1fa; --buz-koyu: #c3d9ec; --beyaz: #fff;
   --yuzey: #fff; --yazi: #10294a; --soluk: #475d74; --kenar: #7b93ab; --hata: #b01f1f; --odak: #0b57d0;
-  --acik: #1f8a4c; --riskli: #e07b00; --kapali: #d02c2c;
+  --acik: #1f8a4c; --riskli: #e07b00; --kapali: #d02c2c; --rota: #1a4fd6;
 }
 .kontrast {
   --lacivert: #000; --mavi: #ffe100; --buz: #000; --buz-koyu: #fff; --yuzey: #000; --yazi: #fff;
   --soluk: #fff; --kenar: #fff; --hata: #ff9c9c; --odak: #00e5ff;
-  --acik: #4dff8f; --riskli: #ffb52e; --kapali: #ff7a7a;
+  --acik: #4dff8f; --riskli: #ffb52e; --kapali: #ff7a7a; --rota: #00e5ff;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -88,6 +88,17 @@ header .ikincil { color: #fff; }
 .kontrast .rozet { color: #000; }
 .kontrast .rozet.acik { background: var(--acik); } .kontrast .rozet.riskli { background: var(--riskli); } .kontrast .rozet.kapali { background: var(--kapali); }
 
+/* ---------- hastane rotası ---------- */
+.rota-bant { stroke: var(--rota); stroke-opacity: .45; }
+.leaflet-rota-pane, .leaflet-rota-isaret-pane { transition: opacity .2s; }
+.soluk-rota { opacity: .3; }
+.rota-sira span { position: absolute; transform: translate(-50%, -50%); min-width: 1.4rem; border: 2px solid #fff; border-radius: 1rem; background: var(--rota); color: #fff; font-size: .8rem; font-weight: 700; line-height: 1.3rem; text-align: center; }
+.rota-uc::before { content: ""; position: absolute; width: 2.5rem; height: 2.5rem; transform: translate(-50%, -50%); border: 4px solid var(--rota); border-radius: 50%; }
+.rota-uc span { position: absolute; top: 1.45rem; transform: translateX(-50%); padding: .1rem .5rem; border-radius: 4px; background: var(--rota); color: #fff; font-size: .85rem; font-weight: 600; white-space: nowrap; }
+.rota-uc.ust span { top: auto; bottom: 1.45rem; }
+html:not(.dar) .rota-uc.ust.merkez-uc span { bottom: 3rem; } /* ilçe merkezinin adı orada yazıyor */
+.kontrast :is(.rota-sira, .rota-uc) span { border-color: #000; color: #000; }
+
 /* ---------- harita görünümü ve saat seçici ---------- */
 .harita-ust { display: flex; flex-wrap: wrap; justify-content: space-between; background: var(--yuzey); border-bottom: 1px solid var(--buz-koyu); }
 .harita-ust .sekmeler { border: 0; }
@@ -129,6 +140,7 @@ header .ikincil { color: #fff; }
 #gosterge span { display: flex; align-items: center; gap: .4rem; }
 #gosterge .cizgi { width: 1.7rem; border-top: 4px solid; }
 .cizgi.acik { color: var(--acik); } .cizgi.riskli { color: var(--riskli); border-top-style: dashed !important; } .cizgi.kapali { color: var(--kapali); border-top-style: dotted !important; }
+#gosterge .cizgi-rota { width: 1.7rem; height: .9rem; border-radius: 3px; background: var(--rota); opacity: .5; }
 #gosterge .isaret { width: 13px; height: 13px; } #gosterge .merkez { width: 18px; height: 18px; border-width: 1px; }
 /* Haritanın altında ayrı bir şerit: hiçbir yerleşimi örtmez. Metinsel görünümde gerekmez. */
 #altlik-uyari { margin: 0; padding: .4rem .75rem; border-top: 1px solid var(--buz-koyu); background: var(--yuzey); font-size: .875rem; }

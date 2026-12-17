@@ -17,6 +17,10 @@ const Harita = (() => {
   L.control.zoom({ zoomInTitle: "Yakınlaştır", zoomOutTitle: "Uzaklaştır" }).addTo(harita);
   const yolKatmani = L.layerGroup().addTo(harita);
   const yerlesimKatmani = L.layerGroup().addTo(harita);
+  // Rota bandı yolların altında, uç ve sıra işaretleri yerleşimlerin üstünde durur (yollar 400, yerleşimler 600).
+  harita.createPane("rota").style.zIndex = 390;
+  harita.createPane("rota-isaret").style.zIndex = 620;
+  const rotaKatmani = L.layerGroup().addTo(harita);
   const cizgiler = new Map(); // yol id -> haritadaki çizgi
 
   // Altlık (OpenStreetMap) internetten gelir. Gelmezse yalnızca uyarı çıkar; yerleşimler ve yollar
@@ -111,6 +115,67 @@ const Harita = (() => {
     }
   }
 
+  // ---------- hastane rotası ----------
+
+  let rotaDuraklari = []; // çizili rotanın uğradığı yerlerin konumu, sırayla
+
+  const rotaIsareti = (yer, sinif, metin) => L.marker(yer, {
+    pane: "rota-isaret", interactive: false, keyboard: false,
+    icon: L.divIcon({ className: sinif, html: el("span", { textContent: metin }), iconSize: [0, 0] }),
+  }).addTo(rotaKatmani);
+
+  // Uçtaki halka ve yazı. Yazı, rotanın geldiği yönün tersine (altına ya da üstüne) konur ki yolu örtmesin.
+  function ucIsareti(id, komsuDurak, gorev) {
+    const ust = komsuDurak && konum(id)[0] > komsuDurak[0];
+    rotaIsareti(konum(id), `rota-uc${ust ? " ust" : ""}${yerlesimler.get(id).tur === "merkez" ? " merkez-uc" : ""}`, `${gorev}: ${yerAdi(id)}`);
+  }
+
+  // rota: /api/rota yanıtı. Yolların risk rengi ve deseni, altlarındaki kalın bandın üstünde görünür kalır.
+  // yeniRota: kullanıcı istedi, harita rotaya yakınlaşır. Kendiliğinden yenilenen rotada harita,
+  // yalnızca güzergâh değiştiyse ve görünmüyorsa kayar.
+  function rotaCiz(rota, yeniRota) {
+    const eskiDuraklar = String(rotaDuraklari);
+    rotaKatmani.clearLayers();
+    rotaDuraklari = [rota.kaynak, ...rota.adimlar.map((a) => a.nereye)].map(konum).filter(Boolean);
+    $("#gosterge-rota").hidden = rotaDuraklari.length < 2;
+    if (rotaDuraklari.length > 1) {
+      L.polyline(rotaDuraklari, { pane: "rota", className: "rota-bant", weight: 18, interactive: false }).addTo(rotaKatmani);
+      for (let i = 1; i < rotaDuraklari.length; i++) {
+        rotaIsareti(L.latLngBounds(rotaDuraklari[i - 1], rotaDuraklari[i]).getCenter(), "rota-sira", i);
+      }
+    }
+    const hastaneBurada = rota.hedef === rota.kaynak;
+    ucIsareti(rota.kaynak, rotaDuraklari[1], hastaneBurada ? "Başlangıç ve hastane" : "Başlangıç");
+    if (rota.hedef && !hastaneBurada) ucIsareti(rota.hedef, rotaDuraklari.at(-2), "Hastane");
+    if (!yeniRota && String(rotaDuraklari) === eskiDuraklar) return;
+    secilenler = rotaDuraklari;
+    if (yeniRota) geriDonus = null;
+    secilenleriGoster(yeniRota);
+  }
+
+  function rotaTemizle() {
+    rotaKatmani.clearLayers();
+    $("#gosterge-rota").hidden = true;
+    if (String(secilenler) === String(rotaDuraklari)) secilenler = [];
+    rotaDuraklari = [];
+  }
+
+  // Rota yeniden hesaplanırken ya da hesaplanamadıysa bant soluklaşır: güncel olmayabilir.
+  const rotaSoluk = (soluk) => {
+    for (const ad of ["rota", "rota-isaret"]) harita.getPane(ad).classList.toggle("soluk-rota", soluk);
+  };
+
+  function rotayaGit() {
+    if (Erisim.dar()) $("#harita-alani").scrollIntoView();
+    secilenler = rotaDuraklari;
+    secilenleriGoster(true);
+  }
+
+  function tumunuGoster() {
+    sigdirildi = false;
+    sigdir();
+  }
+
   // ---------- seçilen yerleşimi ya da yolun iki ucunu görünür tutma ----------
 
   let secilenler = []; // detay panelinde açık olan yerlerin konumu
@@ -160,10 +225,11 @@ const Harita = (() => {
     haritadanSecildi = false;
   }
 
-  function secilenleriGoster() {
+  // yakinlas: görünüyor olsa bile harita seçilenlere sığacak kadar yakınlaşır (yeni hesaplanan rota).
+  function secilenleriGoster(yakinlas = false) {
     if (!secilenler.length || !$("#harita").clientWidth) return; // seçim yok ya da metinsel görünümdeyiz
     if (yakinlasiyor) { // Leaflet bu sırada gelen hareket isteğini yok sayıyor; bitince yapılır
-      harita.once("zoomend", secilenleriGoster);
+      harita.once("zoomend", () => secilenleriGoster(yakinlas));
       return;
     }
     harita.invalidateSize({ animate: false }); // detay paneli açılınca harita daralır
@@ -175,13 +241,15 @@ const Harita = (() => {
     // Solda yakınlaştırma düğmeleri var (yazı büyüyünce onlar da büyür); geniş ekranda işaretin üstünde adı da yazar.
     const dugmeler = $("#harita .leaflet-control-zoom");
     const sol = dugmeler.offsetLeft + dugmeler.offsetWidth + 15;
-    const bolge = L.bounds([sol, ust + (Erisim.dar() ? 20 : 60)], [boyut.x - 40, alt - 20]);
-    if (secilenler.every((yer) => bolge.contains(harita.latLngToContainerPoint(yer)))) return;
+    const rotaPayi = secilenler.length && String(secilenler) === String(rotaDuraklari) ? 40 : 0; // uçlarda adları yazar
+    const bolge = L.bounds([sol + rotaPayi, ust + (Erisim.dar() ? 20 : 60)], [boyut.x - 40 - rotaPayi, alt - 20 - rotaPayi]);
+    if (!yakinlas && secilenler.every((yer) => bolge.contains(harita.latLngToContainerPoint(yer)))) return;
     // Hepsi tek harekette sığdırılır: iki uç ayrı ayrı kaydırılınca ikincisi ilkini yarıda kesiyordu.
-    // Sığmıyorsa uzaklaşılır, ama harita hiçbir zaman kendiliğinden yakınlaşmaz.
+    // Sığmıyorsa uzaklaşılır; seçim için harita kendiliğinden yakınlaşmaz, yalnızca yeni rotada yakınlaşır.
     const solUst = bolge.min;
     const sagAlt = boyut.subtract(bolge.max);
-    const yakinlik = Math.min(harita.getZoom(), harita.getBoundsZoom(secilenler, false, solUst.add(sagAlt)));
+    const enYakin = !yakinlas ? harita.getZoom() : secilenler.length > 1 ? 12.5 : 11;
+    const yakinlik = Math.min(enYakin, harita.getBoundsZoom(secilenler, false, solUst.add(sagAlt)));
     if (geriDonus) geriDonus.sonYakinlik = yakinlik;
     harita.fitBounds(secilenler, {
       paddingTopLeft: solUst, paddingBottomRight: sagAlt, maxZoom: yakinlik,
@@ -202,5 +270,5 @@ const Harita = (() => {
     secilenleriGoster();
   }).observe($("#harita"));
 
-  return { yerlesimleriCiz, yollariCiz, gorunurYap, secimiBirak };
+  return { yerlesimleriCiz, yollariCiz, gorunurYap, secimiBirak, rotaCiz, rotaTemizle, rotaSoluk, rotayaGit, tumunuGoster };
 })();
