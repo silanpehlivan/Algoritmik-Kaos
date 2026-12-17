@@ -6,6 +6,8 @@ Bitlis'in köylerini ve yollarını tanıyan, havaya göre yolların riskini hes
 
 ## Kurulum
 
+Gereksinim: Python 3.10 veya üstü.
+
 ```bash
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
@@ -32,7 +34,7 @@ Yarışma verisi `data/yerlesimler.json` (7 ilçe merkezi, 16 köy) ve `data/yol
 python -m pytest -q
 ```
 
-Testler geçici bir veritabanı kullanır, `kis_kalkani.db`'ye dokunmaz. `tests/test_eszamanlilik.py` aynı anda gelen okuma ve yazmaları sınar.
+Testler geçici bir veritabanı kullanır, `kis_kalkani.db`'ye dokunmaz. `tests/test_eszamanlilik.py` aynı anda gelen okuma ve yazmaları, `tests/test_durum_atomik.py` aynı yolun aynı anda değiştirilmesini sınar.
 
 ## API
 
@@ -49,9 +51,11 @@ Hatalar her zaman `{"hata": "..."}` biçimindedir.
 
 Geçerli değerler: `durum` = `acik` / `riskli` / `kapali`, `tip` = `asfalt` / `stabilize` / `toprak`.
 
+`PATCH` başarılı yanıtı: `{"yol": {...güncel yol}, "degisiklik": {...geçmiş kaydı}}`. Yol zaten istenen durumdaysa 400 döner, geçmişe kayıt yazılmaz.
+
 ## Veritabanı
 
-SQLite, WAL modunda. Her sunucu thread'i kendi bağlantısını kullanır (`app/db.py`), böylece aynı anda gelen istekler birbirinin sorgusunu bozmaz.
+SQLite, WAL modunda. Her sunucu thread'i kendi bağlantısını kullanır (`app/db.py`), böylece aynı anda gelen istekler birbirinin sorgusunu bozmaz. Durum değişikliği (eski durumu okuma, kontrol, güncelleme, geçmiş kaydı) tek bir `BEGIN IMMEDIATE` işlemidir: aynı yolu aynı anda değiştiren istekler sıraya girer, geçmişteki eski → yeni zinciri bozulmaz.
 
 | Tablo | İçerik |
 |---|---|
@@ -67,9 +71,17 @@ app/
   seed.py       JSON -> SQLite içe aktarma
   main.py       REST API ve hata kodları
   static/       ön yüz (harita)
-data/ornek/     örnek veri
+data/           yarışma verisi (yerlesimler.json, yollar.json)
+data/ornek/     örnek veri (yarışma verisi yoksa kullanılır)
 tests/          API testleri
 ```
+
+## Veri notları
+
+Yarışma verisi olduğu gibi kullanılır, hiçbir değer değiştirilmedi. Kontrolde iki tutarsızlık görüldü (organizatöre sorulmadan düzeltilmeyecek):
+
+- **Y11** (Hizan – Yaylakonak): yolun en yüksek noktası 1.950 m, ama Yaylakonak'ın rakımı 2.050 m.
+- **Y14** (Karapınar – Kuşkonağı): yol uzunluğu 12 km, iki yerleşim arası kuş uçuşu mesafe yaklaşık 17,2 km.
 
 ## Görev dağılımı (Modül 1)
 
