@@ -117,6 +117,7 @@ async function yollariYenile() {
       yolListesi();
       MetinHarita.yollariYaz(yollar);
     }
+    S1.yenile(elleDegisti);
     Rota.yenile(elleDegisti && !ilkYukleme);
     if (!ilkYukleme && saatDegisti) {
       duyur(`Saat ${saat}:00. ${Object.keys(DURUM).map((d) => `${durumSay(yollar, d)} ${DURUM[d].toLowerCase()}`).join(", ")} yol.`);

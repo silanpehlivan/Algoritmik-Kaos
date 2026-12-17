@@ -88,7 +88,7 @@ header .ikincil { color: #fff; }
 .kontrast .rozet { color: #000; }
 .kontrast .rozet.acik { background: var(--acik); } .kontrast .rozet.riskli { background: var(--riskli); } .kontrast .rozet.kapali { background: var(--kapali); }
 
-/* ---------- hastane rotası ---------- */
+/* ---------- hastane rotası ve S1 ---------- */
 #listeler > #sekme-rota { display: block; overflow-y: auto; padding: 1rem; }
 #sekme-rota h2 { margin: 0; font-size: 1.1rem; }
 #sekme-rota h3 { margin: 1rem 0 .25rem; font-size: 1rem; }
@@ -105,6 +105,8 @@ fieldset .soluk { font-size: .875rem; }
 .rota-adimlar > li::before { content: counter(adim); flex: none; width: 1.6rem; margin-left: .6rem; border-radius: 1rem; background: var(--rota); color: #fff; font-size: .875rem; font-weight: 600; line-height: 1.6rem; text-align: center; }
 .kontrast .rota-adimlar > li::before { color: #000; }
 .rota-islem { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .9rem; }
+#s1-bolum { margin-top: 1.4rem; padding-top: 1rem; border-top: 1px solid var(--buz-koyu); }
+#s1 p { margin: .5rem 0; }
 .rota-bant { stroke: var(--rota); stroke-opacity: .45; }
 .leaflet-rota-pane, .leaflet-rota-isaret-pane { transition: opacity .2s; }
 .soluk-rota { opacity: .3; }
