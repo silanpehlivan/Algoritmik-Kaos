@@ -212,7 +212,7 @@ def test_yerlesim_panelindeki_yollar_haritayla_ayni_saati_gosterir(sayfa, sunucu
 
 def test_panel_yuklenirken_saat_degisirse_yeni_saat_gecerlidir(sayfa):
     bekleyen = []
-    sayfa.route("**/api/risk/Y01?*", lambda rota: bekleyen.append(rota))
+    sayfa.route("**/api/risk/Y01?saat=07", lambda rota: bekleyen.append(rota))
     sayfa.locator("#harita path.leaflet-interactive").first.dispatch_event("click")
     sayfa.wait_for_function("document.querySelector('#detay').textContent.includes('Yükleniyor')")
     saat_sec(sayfa, "03")

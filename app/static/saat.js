@@ -5,6 +5,7 @@ const Saat = (() => {
   const secim = $("#saat");
   const adimlar = document.querySelectorAll("#saat-secici [data-adim]");
   const uyari = $("#saat-uyari");
+  const yazi = (saat) => `15 Ocak 2027, ${saat}`; // senaryo günü (data/hava.json); saat "07:00" biçiminde
   let gosterilen = null; // haritadaki verinin saati; yeni saat alınamazsa seçilenden farklı kalır
 
   for (let saat = 0; saat < 24; saat++) {
@@ -51,5 +52,5 @@ const Saat = (() => {
     }));
   }
 
-  return { secili: () => secim.value, gosterilen: () => gosterilen, veriGeldi, veriGelmedi };
+  return { secili: () => secim.value, gosterilen: () => gosterilen, yazi, veriGeldi, veriGelmedi };
 })();

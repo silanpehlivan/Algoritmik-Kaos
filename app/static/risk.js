@@ -7,6 +7,17 @@ const MANUEL_NOT = {
   riskli: "Bu yol elle riskli işaretlendi. Hiçbir saatte açık görünmez.",
 };
 
+// Aynı bilginin sesli okunan hâli.
+function riskMetni(y) {
+  const p = y.etkenler;
+  return [
+    `Risk skoru: ${y.skor}. Hesaplanan durum: ${DURUM[y.hesaplanan_durum]}. Manuel durum: ${DURUM[y.manuel_durum]}.`,
+    ...(MANUEL_NOT[y.manuel_durum] ? [MANUEL_NOT[y.manuel_durum]] : []),
+    `Kar kalınlığı ${olcu(y.hava.kar_cm)} santimetre, ${p.kar} puan. Rüzgâr hızı saatte ${olcu(y.hava.ruzgar_kmh)} kilometre, ${p.ruzgar} puan.`,
+    `Sıcaklık ${derece(y.hava.sicaklik_c)} derece, buzlanma ${p.buzlanma} puan. Yol tipi ${p.yol_tipi} puan, rakım ${p.rakim} puan.`,
+  ];
+}
+
 function riskBolumu(y) {
   const etkenler = [
     ["Yol tipi", TIP[y.tip], y.etkenler.yol_tipi],

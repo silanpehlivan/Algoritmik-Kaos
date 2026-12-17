@@ -2,28 +2,67 @@
 <html lang="tr">
 <head>
   <meta charset="utf-8">
-  <title>Kış Kalkanı</title>
+  <title>Kış Kalkanı – Bitlis kış ulaşımı karar destek sistemi</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="/static/stil.css">
 </head>
 <body>
+  <a class="atla" href="#ana">Ana içeriğe geç</a>
+
   <header>
-    <h1>Kış Kalkanı</h1>
-    <p id="ozet" aria-live="polite">Yükleniyor…</p>
-    <a href="/docs">API belgesi</a>
+    <div class="marka">
+      <svg viewBox="0 0 32 36" aria-hidden="true">
+        <path d="M16 1 31 6v12c0 9-6 14-15 17C7 32 1 27 1 18V6z" fill="#1d5c9c" stroke="#fff" stroke-width="2"/>
+        <path d="M16 9v18M8.2 13.5l15.6 9M23.8 13.5l-15.6 9" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <h1>Kış Kalkanı</h1>
+        <p>Bitlis kış ulaşımı karar destek sistemi</p>
+      </div>
+    </div>
+    <div id="ozet">Yükleniyor…</div>
+    <div class="ust-islem">
+      <a href="/docs">API belgesi</a>
+      <button type="button" id="erisim-dugme" aria-expanded="false" aria-controls="erisim-menu">Erişilebilirlik</button>
+    </div>
   </header>
 
-  <main>
-    <section id="listeler" aria-label="Listeler">
-      <nav>
+  <section id="erisim-menu" aria-labelledby="erisim-baslik" hidden>
+    <h2 id="erisim-baslik">Erişilebilirlik</h2>
+    <label class="secenek"><input type="checkbox" id="tercih-ses" aria-describedby="ses-aciklama"> Sesli bilgilendirmeyi etkinleştir</label>
+    <p class="aciklama" id="ses-aciklama">Okuma kendiliğinden başlamaz. “Bilgileri Sesli Oku” düğmesine basmanız gerekir.</p>
+    <label class="secenek"><input type="checkbox" id="tercih-kontrast"> Yüksek kontrast modu</label>
+    <label class="secenek"><input type="checkbox" id="tercih-metin"> Metinsel harita görünümü</label>
+    <div class="yazi-boyutu" role="group" aria-label="Yazı boyutu">
+      <span>Yazı boyutu: <output id="yazi-deger">%100</output></span>
+      <button type="button" class="ikincil" id="yazi-kucult">Küçült</button>
+      <button type="button" class="ikincil" id="yazi-buyut">Büyüt</button>
+    </div>
+    <button type="button" class="ikincil" id="ses-durdur">Sesli bilgilendirmeyi durdur</button>
+    <details>
+      <summary>Klavye kullanım yardımı</summary>
+      <ul>
+        <li><kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd>: sonraki / önceki öğe</li>
+        <li><kbd>Enter</kbd> veya <kbd>Boşluk</kbd>: düğmeyi ya da harita işaretini seç</li>
+        <li><kbd>Esc</kbd>: açık menüyü veya detay panelini kapat</li>
+        <li>Harita odaktayken ok tuşları kaydırır, <kbd>+</kbd> ve <kbd>−</kbd> yakınlaştırır</li>
+        <li>Haritasız kullanım için “Erişilebilir Harita” görünümünü açın</li>
+      </ul>
+    </details>
+  </section>
+
+  <main id="ana" tabindex="-1">
+    <section id="listeler" aria-label="Yönetim paneli">
+      <div class="sekmeler" role="group" aria-label="Liste seçimi">
         <button type="button" data-sekme="yerlesimler" aria-pressed="true">Yerleşimler</button>
         <button type="button" data-sekme="yollar" aria-pressed="false">Yollar</button>
-      </nav>
+        <button type="button" data-sekme="rota" aria-pressed="false">Hastane Rotası</button>
+      </div>
 
       <div id="sekme-yerlesimler">
-        <form class="filtre" id="yerlesim-filtre">
+        <form class="filtre" id="yerlesim-filtre" aria-label="Yerleşim filtreleri">
           <label>İlçe <select name="ilce"><option value="">Tümü</option></select></label>
           <label>Sırala
             <select name="sirala">
@@ -32,11 +71,11 @@
           <label>Yön
             <select name="yon" disabled><option value="asc">Artan</option><option value="desc">Azalan</option></select></label>
         </form>
-        <ul class="liste" id="yerlesim-liste"></ul>
+        <ul class="liste" id="yerlesim-liste" aria-label="Yerleşimler"></ul>
       </div>
 
       <div id="sekme-yollar" hidden>
-        <form class="filtre" id="yol-filtre">
+        <form class="filtre" id="yol-filtre" aria-label="Yol filtreleri">
           <label>Durum
             <select name="durum">
               <option value="">Tümü</option><option value="acik">Açık</option>
@@ -49,39 +88,105 @@
             </select></label>
           <label>Hava bölgesi <select name="hava_bolgesi"><option value="">Tümü</option></select></label>
         </form>
-        <ul class="liste" id="yol-liste"></ul>
+        <ul class="liste" id="yol-liste" aria-label="Yollar"></ul>
+      </div>
+
+      <div id="sekme-rota" hidden>
+        <form id="rota-form" aria-label="Hastane rotası">
+          <h2 class="gizli-metin">Hastane Rotası</h2>
+          <label>Başlangıç yerleşimi <select name="kaynak" required><option value="">Seçin</option></select></label>
+          <fieldset aria-describedby="arac-aciklama">
+            <legend>Araç tipi</legend>
+            <label class="secenek"><input type="radio" name="arac" value="standart" checked> Standart araç</label>
+            <label class="secenek"><input type="radio" name="arac" value="4x4"> 4x4 / Ambulans</label>
+            <p class="soluk" id="arac-aciklama">Standart araç yalnızca açık yoldan, 4x4 riskli yoldan da geçer. Kapalı yoldan hiçbiri geçmez.</p>
+          </fieldset>
+          <p>Seçili saat: <strong id="rota-saat"></strong></p>
+          <button class="birincil">En Yakın Hastaneyi Bul</button>
+        </form>
+        <div id="rota-sonuc"></div>
+        <section id="s1-bolum" aria-labelledby="s1-baslik">
+          <h2 id="s1-baslik">Hastaneye ulaşamayan köyler</h2>
+          <p class="soluk">S1 fırtına görevi: yalnızca elle kapatılan yollara bakar. Hava durumu ve seçili saat hesaba katılmaz.</p>
+          <div id="s1"></div>
+        </section>
       </div>
     </section>
 
     <section id="harita-alani" aria-label="Harita">
-      <div id="saat-secici" role="group" aria-label="Haritanın saati">
-        <label for="saat">15 Ocak 2027, saat</label>
-        <button type="button" data-adim="-1" aria-label="Önceki saat">‹</button>
-        <select id="saat" autocomplete="off"></select>
-        <button type="button" data-adim="1" aria-label="Sonraki saat">›</button>
+      <div class="harita-ust">
+        <div class="sekmeler" role="group" aria-label="Harita görünümü">
+          <button type="button" data-gorunum="gorsel" aria-pressed="true">Görsel Harita</button>
+          <button type="button" data-gorunum="metin" aria-pressed="false">Erişilebilir Harita</button>
+        </div>
+        <div id="saat-secici" role="group" aria-label="Haritanın saati">
+          <label for="saat">15 Ocak 2027, saat</label>
+          <button type="button" data-adim="-1" aria-label="Önceki saat">‹</button>
+          <select id="saat" autocomplete="off"></select>
+          <button type="button" data-adim="1" aria-label="Sonraki saat">›</button>
+        </div>
         <div id="saat-uyari"></div>
       </div>
+
       <div id="gorsel-harita">
-        <div id="harita"></div>
-        <p id="altlik-uyari" role="status" hidden>Harita altlığı yüklenemedi. Yerleşimler ve yollar kullanılabilir.</p>
-        <div id="gosterge">
-          <span><i class="cizgi acik"></i>Açık</span>
-          <span><i class="cizgi riskli"></i>Riskli</span>
-          <span><i class="cizgi kapali"></i>Kapalı</span>
+        <a class="atla" href="#gosterge">Harita işaretlerini atla</a>
+        <div id="harita" role="region" aria-label="Görsel harita. Aynı bilgiler Erişilebilir Harita görünümünde metin olarak bulunur."></div>
+        <div id="gosterge" tabindex="-1" role="group" aria-label="Harita işaretlerinin anlamı">
+          <span><i class="cizgi acik"></i>Açık: düz çizgi</span>
+          <span><i class="cizgi riskli"></i>Riskli: kesikli</span>
+          <span><i class="cizgi kapali"></i>Kapalı: noktalı</span>
           <span><i class="isaret merkez hastane"></i>Merkez, hastane var</span>
           <span><i class="isaret koy"></i>Köy</span>
+          <span id="gosterge-rota" hidden><i class="cizgi-rota"></i>Hastane rotası</span>
         </div>
-        <aside id="detay" aria-label="Detay" hidden></aside>
+      </div>
+      <p id="altlik-uyari" role="status" hidden></p>
+
+      <div id="metin-harita" hidden>
+        <h2>Erişilebilir Harita</h2>
+        <p class="soluk">Haritadaki bütün bilgiler burada metin olarak bulunur.</p>
+        <form class="filtre" id="metin-filtre" role="search" aria-label="Yerleşim arama">
+          <label>Yerleşim ara <input type="search" name="ara" autocomplete="off"></label>
+          <label>İlçe <select name="ilce"><option value="">Tümü</option></select></label>
+          <label class="secenek"><input type="checkbox" name="hastane"> Yalnızca hastanesi olanlar</label>
+        </form>
+        <div class="metin-sutunlar">
+          <section aria-labelledby="metin-sonuc-baslik">
+            <h3 id="metin-sonuc-baslik">Yerleşimler</h3>
+            <ul class="liste cerceve" id="metin-sonuclar"></ul>
+          </section>
+          <section id="metin-secilen" aria-label="Seçilen yerleşim">
+            <p class="soluk">Ayrıntılarını görmek için listeden bir yerleşim seçin.</p>
+          </section>
+        </div>
+        <section aria-labelledby="metin-yol-baslik">
+          <h3 id="metin-yol-baslik">Yolların durumu</h3>
+          <div id="metin-yollar"></div>
+        </section>
+        <section aria-labelledby="rota-baslik">
+          <h3 id="rota-baslik">Hastane rotası</h3>
+          <div id="rota-metin"></div>
+        </section>
       </div>
     </section>
+
+    <section id="detay" aria-label="Detay paneli" tabindex="-1" hidden></section>
   </main>
+
+  <div id="duyuru" class="gizli-metin" aria-live="polite"></div>
 
   <script src="/static/vendor/leaflet/leaflet.js"></script>
   <script src="/static/ortak.js"></script>
   <script src="/static/saat.js"></script>
+  <script src="/static/hava.js"></script>
   <script src="/static/risk.js"></script>
+  <script src="/static/erisim.js"></script>
+  <script src="/static/ses.js"></script>
   <script src="/static/harita.js"></script>
   <script src="/static/detay.js"></script>
+  <script src="/static/s1.js"></script>
+  <script src="/static/rota.js"></script>
+  <script src="/static/metin-harita.js"></script>
   <script src="/static/uygulama.js"></script>
 </body>
 </html>

@@ -34,15 +34,103 @@ async function api(adres, secenekler) {
   return veri;
 }
 
+// Yerleşim, bağlı yolları ve ilçesinin havası. API'deki yol durumu elle verilen durumdur; haritadaki
+// çizgiyle aynı görünsün diye yerine gösterilen saatin nihai durumu yazılır.
+async function yerlesimGetir(id) {
+  const [y, hava] = await Promise.all([
+    api("/yerlesimler/" + encodeURIComponent(id)), havaGetir(yerlesimler.get(id)?.ilce)]);
+  return { ...y, hava, bagli_yollar: y.bagli_yollar.map((r) => ({ ...r, durum: riskler.get(r.id)?.durum ?? r.durum })) };
+}
+
 const bilgiler = (ciftler) => el("dl", {}, ...ciftler.flatMap(([ad, deger]) =>
   [el("dt", { textContent: ad }), el("dd", { textContent: deger })]));
 
-const rozet = (durum) => el("span", { className: "rozet " + durum, textContent: DURUM[durum] });
+// Durum renk + simge + yazı ile anlatılır; renk tek başına bilgi taşımaz.
+const SIMGE = { acik: "✓", riskli: "!", kapali: "✕" };
+function rozet(durum, metin = DURUM[durum]) {
+  const simge = el("span", { textContent: SIMGE[durum] + " " });
+  simge.setAttribute("aria-hidden", "true");
+  return el("span", { className: "rozet " + durum }, simge, metin);
+}
 
-function listeSatiri(baslik, aciklama, tikla, sag) {
+// Ekran okuyucuya kısa bildirim. Her ileti aria-live alanına ayrı satır olarak eklenir:
+// art arda gelen bildirimler birbirini silmez, aynı metin yeniden eklenince yeniden okunur.
+function duyur(metin) {
+  const ileti = el("p", { textContent: metin });
+  $("#duyuru").append(ileti);
+  setTimeout(() => ileti.remove(), 10000);
+}
+
+// ---------- Arka plan yenilemesi: kullanıcının yaptığı iş bozulmadan ekranı güncelleme ----------
+
+// Kutunun içini yeni düğümlere göre günceller ama aynı kalanlara dokunmaz. Böylece klavye odağı,
+// kaydırma konumu ve data-koru taşıyan parçalar (form, ses düğmeleri) olduğu gibi kalır.
+// Satırların data-anahtar değeri farklıysa düğüm bütünüyle değişir; eski satırın tıklama işlevi kalmaz.
+function yerindeYenile(kutu, yeniler) {
+  const eskiler = [...kutu.childNodes];
+  if (eskiler.length !== yeniler.length) {
+    kutu.replaceChildren(...yeniler);
+    return;
+  }
+  eskiler.forEach((eski, i) => {
+    const yeni = yeniler[i];
+    if (eski.isEqualNode(yeni) || eski.dataset?.koru) return;
+    const yalnizIciFarkli = yeni.childNodes.length && eski.cloneNode().isEqualNode(yeni.cloneNode());
+    if (yalnizIciFarkli) yerindeYenile(eski, [...yeni.childNodes]);
+    else eski.replaceWith(yeni);
+  });
+}
+
+// Liste baştan çizilirken odağı aynı kayıtta (data-anahtar) tutar. Kayıt artık listede yoksa
+// (ör. süzgece uymuyorsa) odak aynı sıradaki kayda geçer, sayfanın başına düşmez.
+function odagiKoru(kutu, ciz) {
+  const kayitlar = () => [...kutu.querySelectorAll("[data-anahtar]")];
+  const odak = document.activeElement;
+  const sira = kayitlar().indexOf(odak);
+  ciz();
+  if (sira < 0) return;
+  const yeni = kayitlar();
+  const hedef = yeni.find((d) => d.dataset.anahtar === odak.dataset.anahtar) ?? yeni[Math.min(sira, yeni.length - 1)];
+  hedef?.focus({ preventScroll: true });
+}
+
+// ---------- Metin anlatımı: detay paneli, metinsel harita ve sesli okuma aynı cümleleri kullanır ----------
+
+const olcu = (n) => String(n).replace(".", ",");
+const derece = (n) => (n < 0 ? "eksi " : "") + olcu(Math.abs(n));
+const yolCumlesi = (yol, ad) =>
+  `${ad}: ${olcu(yol.uzunluk_km)} kilometre, ${TIP[yol.tip].toLowerCase()}, ${DURUM[yol.durum].toLowerCase()}.`;
+
+function yerlesimMetni(y) {
+  return [
+    `Seçilen yerleşim: ${y.ad}.`,
+    `Tür: ${y.tur === "merkez" ? "İlçe merkezi" : "Köy"}. İlçe: ${y.ilce}.`,
+    `Rakım: ${olcu(y.rakim_m)} metre.`,
+    ...(y.nufus == null ? [] : [`Nüfus: ${y.nufus}.`]),
+    `Hastane: ${y.hastane ? "Var" : "Yok"}.`,
+    havaCumlesi(y.hava),
+    `Bağlı yollar: ${y.bagli_yollar.length}. Durumları saat ${Saat.gosterilen()}:00 için.`,
+    ...y.bagli_yollar.map((r) => yolCumlesi(r, r.komsu_ad)),
+    `Komşu yerleşimler: ${y.komsular.map((k) => k.ad).join(", ") || "yok"}.`,
+  ];
+}
+
+function yolMetni(yol) {
+  return [
+    `Seçilen yol: ${yerAdi(yol.baslangic)} ile ${yerAdi(yol.bitis)} arası.`,
+    `Saat ${yol.saat} durumu: ${DURUM[yol.durum]}.`,
+    `Uzunluk: ${olcu(yol.uzunluk_km)} kilometre. Tip: ${TIP[yol.tip]}.`,
+    `En yüksek nokta: ${olcu(yol.en_yuksek_rakim_m)} metre. Hava bölgesi: ${yol.hava_bolgesi}.`,
+    ...riskMetni(yol),
+  ];
+}
+
+// anahtar: liste yenilense de odağın aynı satıra dönebilmesi için kalıcı kimlik (ör. "yol:Y01").
+function listeSatiri(baslik, aciklama, tikla, sag, anahtar) {
   const dugme = el("button", { type: "button", className: "satir", onclick: tikla },
     el("span", {}, baslik, el("small", { textContent: aciklama })));
   if (sag) dugme.append(sag);
+  if (anahtar) dugme.dataset.anahtar = anahtar;
   return el("li", {}, dugme);
 }
 
