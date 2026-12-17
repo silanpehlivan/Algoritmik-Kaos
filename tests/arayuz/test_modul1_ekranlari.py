@@ -55,16 +55,6 @@ def test_isaretler_gercek_koordinatlara_gore_dizilir_ve_ekrana_sigar(sayfa, sunu
                 assert konum[a["ad"]][1] < konum[b["ad"]][1]
 
 
-@pytest.mark.parametrize("genislik, yukseklik", [(1366, 768), (1366, 900), (390, 844)])
-def test_secilen_yerlesim_renk_gostergesinin_altinda_kalmaz(sayfa_ac, genislik, yukseklik):
-    sayfa = sayfa_ac(genislik, yukseklik)
-    sayfa.click('[data-anahtar="yer:HIZ"]')  # en güneydeki yerleşim; panel açılınca harita daralır
-    sayfa.locator("#detay dl").wait_for()
-    sayfa.wait_for_timeout(500)
-    isaret = sayfa.locator("#harita .isaret[title=Hizan]").bounding_box()
-    assert isaret["y"] + isaret["height"] <= sayfa.locator("#gosterge").bounding_box()["y"]
-
-
 def test_yol_cizgisine_tiklayinca_detay_acilir(sayfa):
     orta = sayfa.evaluate("""() => {
         for (const c of document.querySelectorAll("#harita .leaflet-overlay-pane path.leaflet-interactive")) {

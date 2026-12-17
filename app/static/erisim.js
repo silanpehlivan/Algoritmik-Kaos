@@ -13,8 +13,13 @@ const Erisim = (() => {
     if (BOYUTLAR.includes(kayitli.yazi)) tercih.yazi = kayitli.yazi;
   } catch { /* depolama kapalı ya da bozuk: varsayılanlarla devam */ }
 
-  // Dar yerleşim (mobil düzen) yazı boyutunu da hesaba katar: yazı %200 iken geniş ekran da "dar" sayılır.
-  const dar = () => innerWidth / (tercih.yazi / 100) <= 800;
+  // Dar yerleşim (mobil düzen): liste ile detay yan yana 720 piksel tutar, haritaya yer kalmayan
+  // genişliklerde ve yan tutulan telefonda kullanılır. Yazı boyutu da hesaba katılır: yazı %200 iken
+  // geniş ekran da "dar" sayılır.
+  const dar = () => {
+    const olcek = tercih.yazi / 100;
+    return innerWidth / olcek <= 900 || innerHeight / olcek <= 480;
+  };
   const duzen = () => kok.classList.toggle("dar", dar());
 
   function uygula() {

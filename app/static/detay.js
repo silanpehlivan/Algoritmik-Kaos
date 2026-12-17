@@ -72,6 +72,7 @@ const Detay = (() => {
     const odakPanelde = panel.contains(document.activeElement);
     panel.hidden = true;
     panel.replaceChildren();
+    Harita.secimiBirak();
     if (!odakPanelde) return;
     // Liste bu arada yenilendiyse eski düğme yok olmuştur; aynı kaydın yeni düğmesini bul.
     const yeni = acan?.isConnected ? acan

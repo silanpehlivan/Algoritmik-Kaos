@@ -55,7 +55,7 @@ const Harita = (() => {
       })
         .bindTooltip(el("span", { textContent: y.ad }),
           { permanent: genis && y.tur === "merkez", direction: "top", offset: [0, -boyut / 2] })
-        .on("click", () => tiklaninca(y.id))
+        .on("click", () => haritadanSec(tiklaninca, y.id))
         .addTo(yerlesimKatmani);
       // Ekran okuyucu adı; klavyede Enter ve Boşluk (Leaflet işaretleri klavyeyle açmıyor).
       const e = isaret.getElement();
@@ -63,7 +63,7 @@ const Harita = (() => {
       e.addEventListener("keydown", (olay) => {
         if (olay.key !== "Enter" && olay.key !== " ") return;
         olay.preventDefault();
-        tiklaninca(y.id);
+        haritadanSec(tiklaninca, y.id);
       });
     }
     sigdirildi = false;
@@ -102,7 +102,7 @@ const Harita = (() => {
       // Üstteki saydam kalın çizgi, ince yola tıklamayı (özellikle telefonda) kolaylaştırır.
       const tiklanan = L.polyline(uclar, { weight: 20, opacity: 0 })
         .bindTooltip(etiket, { sticky: true })
-        .on("click", () => tiklaninca(yol.id))
+        .on("click", () => haritadanSec(tiklaninca, yol.id))
         .addTo(yolKatmani);
       // Leaflet, ipucu bağlanan çizgiyi adsız bir Tab durağı yapıyor: 30 yol, 30 boş durak.
       // Yollara klavyeyle Yollar listesinden ve Erişilebilir Harita'dan ulaşılır.
@@ -111,21 +111,97 @@ const Harita = (() => {
     }
   }
 
-  // Seçilen yerleşimler ekran dışındaysa haritayı kaydırır.
-  function gorunurYap(...idler) {
-    if (!$("#harita").clientWidth) return; // metinsel görünümdeyiz
-    harita.invalidateSize({ animate: false }); // detay paneli açılınca harita daralır
-    const alt = $("#gosterge").offsetHeight + 50; // renk göstergesinin altında kalmasın
-    for (const id of idler) {
-      if (konum(id)) harita.panInside(konum(id), { paddingTopLeft: [40, 60], paddingBottomRight: [40, alt] });
-    }
+  // ---------- seçilen yerleşimi ya da yolun iki ucunu görünür tutma ----------
+
+  let secilenler = []; // detay panelinde açık olan yerlerin konumu
+  let haritadanSecildi = false;
+  let geriDonus = null; // haritadan seçildiyse önceki görünüm: { solUst, yakinlik, sonYakinlik }
+  let yakinlasiyor = false;
+  harita.on("zoomstart", () => { yakinlasiyor = true; }).on("zoomend", () => { yakinlasiyor = false; });
+
+  // Haritanın o an gerçekten görünen dikey aralığı (harita kutusunun tepesine göre piksel).
+  // Altta renk göstergesi durur; telefonda detay paneli de haritanın üstüne açılır.
+  function gorunenAralik() {
+    const ustKenar = (secici) => $(secici).getBoundingClientRect().top;
+    const engeller = [innerHeight, ustKenar("#gosterge")];
+    if (Erisim.dar() && !$("#detay").hidden) engeller.push(ustKenar("#detay"));
+    const tepe = ustKenar("#harita");
+    return { ust: Math.max(0, -tepe), alt: Math.min(...engeller) - tepe };
   }
 
-  // Pencere, panel veya yazı boyutu değişince harita yeni boyutuna uyar.
+  function haritadanSec(tiklaninca, id) {
+    haritadanSecildi = true;
+    // Panel açılmadan önceki görünüm; kapanınca buraya dönülür.
+    geriDonus ??= { solUst: harita.containerPointToLatLng([0, 0]), yakinlik: harita.getZoom(), sonYakinlik: harita.getZoom() };
+    tiklaninca(id);
+  }
+
+  // Detay paneli açılınca çağrılır.
+  function gorunurYap(...idler) {
+    secilenler = idler.map(konum).filter(Boolean);
+    if (haritadanSecildi && Erisim.dar()) { // telefonda panel haritaya az yer bırakır; harita ekranın tepesine alınır
+      const { ust, alt } = gorunenAralik();
+      if (alt - ust < 200) $("#harita-alani").scrollIntoView();
+    }
+    haritadanSecildi = false;
+    secilenleriGoster();
+  }
+
+  // Detay paneli kapanınca çağrılır. Haritadan seçilmişse ve kullanıcı bu arada haritayı kendisi
+  // oynatmadıysa harita seçimden önceki yerine döner.
+  function secimiBirak() {
+    if (geriDonus && harita.getZoom() === geriDonus.sonYakinlik) {
+      harita.invalidateSize({ animate: false }); // panel kapanınca harita genişler
+      harita.setZoom(geriDonus.yakinlik, { animate: false });
+      harita.panBy(harita.latLngToContainerPoint(geriDonus.solUst), { animate: false });
+    }
+    secilenler = [];
+    geriDonus = null;
+    haritadanSecildi = false;
+  }
+
+  function secilenleriGoster() {
+    if (!secilenler.length || !$("#harita").clientWidth) return; // seçim yok ya da metinsel görünümdeyiz
+    if (yakinlasiyor) { // Leaflet bu sırada gelen hareket isteğini yok sayıyor; bitince yapılır
+      harita.once("zoomend", secilenleriGoster);
+      return;
+    }
+    harita.invalidateSize({ animate: false }); // detay paneli açılınca harita daralır
+    let { ust, alt } = gorunenAralik();
+    if (alt - ust < 80) { // telefonda listeden seçildi: harita ekranın dışında, tamamı esas alınır
+      ust = 0;
+      alt = $("#gosterge").offsetTop;
+    }
+    const boyut = harita.getSize();
+    // Solda yakınlaştırma düğmeleri var (yazı büyüyünce onlar da büyür); geniş ekranda işaretin üstünde adı da yazar.
+    const dugmeler = $("#harita .leaflet-control-zoom");
+    const sol = dugmeler.offsetLeft + dugmeler.offsetWidth + 15;
+    const bolge = L.bounds([sol, ust + (Erisim.dar() ? 20 : 60)], [boyut.x - 40, alt - 20]);
+    if (secilenler.every((yer) => bolge.contains(harita.latLngToContainerPoint(yer)))) return;
+    // Hepsi tek harekette sığdırılır: iki uç ayrı ayrı kaydırılınca ikincisi ilkini yarıda kesiyordu.
+    // Sığmıyorsa uzaklaşılır, ama harita hiçbir zaman kendiliğinden yakınlaşmaz.
+    const solUst = bolge.min;
+    const sagAlt = boyut.subtract(bolge.max);
+    const yakinlik = Math.min(harita.getZoom(), harita.getBoundsZoom(secilenler, false, solUst.add(sagAlt)));
+    if (geriDonus) geriDonus.sonYakinlik = yakinlik;
+    harita.fitBounds(secilenler, {
+      paddingTopLeft: solUst, paddingBottomRight: sagAlt, maxZoom: yakinlik,
+      ...(hareketli ? {} : { animate: false }),
+    });
+  }
+
+  // Haritayı kullanıcı taşıdıysa artık onun seçtiği görünüm geçerlidir.
+  harita.on("dragstart", () => {
+    secilenler = [];
+    geriDonus = null;
+  });
+
+  // Pencere, panel veya yazı boyutu değişince harita yeni boyutuna uyar, seçim görünür kalır.
   new ResizeObserver(() => {
     harita.invalidateSize({ animate: false });
     sigdir();
+    secilenleriGoster();
   }).observe($("#harita"));
 
-  return { yerlesimleriCiz, yollariCiz, gorunurYap };
+  return { yerlesimleriCiz, yollariCiz, gorunurYap, secimiBirak };
 })();

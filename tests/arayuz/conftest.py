@@ -134,12 +134,15 @@ def sayfa_ac(tarayici, sunucu):
 
     sesler: cihazdaki ses dilleri; None ise tarayıcı sesli okumayı hiç desteklemiyor.
     karolar: harita altlığı isteklerine verilecek yanıt; varsayılan olarak hepsi başarısız.
+    hareketsiz: kullanıcı işletim sisteminde animasyonları kapatmış; harita beklemeden yerine oturur.
     Test bitince sayfada hiç JavaScript hatası oluşmadığı da denetlenir.
     """
     oturumlar, hatalar = [], []
 
-    def ac(genislik=1366, yukseklik=768, sesler=("tr-TR",), karolar=lambda rota: rota.abort(), hazirlik=""):
-        oturum = tarayici.new_context(viewport={"width": genislik, "height": yukseklik}, locale="tr-TR")
+    def ac(genislik=1366, yukseklik=768, sesler=("tr-TR",), karolar=lambda rota: rota.abort(), hazirlik="",
+           hareketsiz=False):
+        oturum = tarayici.new_context(viewport={"width": genislik, "height": yukseklik}, locale="tr-TR",
+                                      reduced_motion="reduce" if hareketsiz else "no-preference")
         oturumlar.append(oturum)
         oturum.set_default_timeout(5000)
         oturum.route("https://tile.openstreetmap.org/**", karolar)
