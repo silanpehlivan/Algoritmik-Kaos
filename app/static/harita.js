@@ -10,7 +10,11 @@ const Harita = (() => {
   };
 
   // zoomSnap küçük olunca başlangıç görünümü ekrana daha sıkı oturur.
-  const harita = L.map("harita", { zoomSnap: 0.25 }).setView([38.5, 42.3], 9);
+  const hareketli = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const harita = L.map("harita", {
+    zoomControl: false, zoomSnap: 0.25, zoomAnimation: hareketli, fadeAnimation: hareketli, markerZoomAnimation: hareketli,
+  }).setView([38.5, 42.3], 9);
+  L.control.zoom({ zoomInTitle: "Yakınlaştır", zoomOutTitle: "Uzaklaştır" }).addTo(harita);
   const yolKatmani = L.layerGroup().addTo(harita);
   const yerlesimKatmani = L.layerGroup().addTo(harita);
   const cizgiler = new Map(); // yol id -> haritadaki çizgi
@@ -28,10 +32,10 @@ const Harita = (() => {
   function yerlesimleriCiz(tiklaninca) {
     yerlesimKatmani.clearLayers();
     // Dar ekranda merkez adları üst üste biner; orada ad yalnızca dokununca görünür.
-    const genis = matchMedia("(min-width: 801px)").matches;
+    const genis = !Erisim.dar();
     for (const y of yerlesimler.values()) {
       const boyut = y.tur === "merkez" ? (genis ? 24 : 20) : (genis ? 15 : 12);
-      L.marker([y.lat, y.lon], {
+      const isaret = L.marker([y.lat, y.lon], {
         icon: L.divIcon({
           className: `isaret ${y.tur}${y.hastane ? " hastane" : ""}`, iconSize: [boyut, boyut],
         }),
@@ -41,12 +45,30 @@ const Harita = (() => {
           { permanent: genis && y.tur === "merkez", direction: "top", offset: [0, -boyut / 2] })
         .on("click", () => tiklaninca(y.id))
         .addTo(yerlesimKatmani);
+      // Ekran okuyucu adı; klavyede Enter ve Boşluk (Leaflet işaretleri klavyeyle açmıyor).
+      const e = isaret.getElement();
+      e.setAttribute("aria-label", `${y.ad}, ${y.tur === "merkez" ? "ilçe merkezi" : "köy"}${y.hastane ? ", hastane var" : ""}`);
+      e.addEventListener("keydown", (olay) => {
+        if (olay.key !== "Enter" && olay.key !== " ") return;
+        olay.preventDefault();
+        tiklaninca(y.id);
+      });
     }
+    sigdirildi = false;
+    sigdir();
+  }
+
+  // Tüm yerleşimleri ekrana sığdırır. Harita gizliyken boyutu 0'dır; o zaman görünene kadar bekler.
+  let sigdirildi = true;
+  function sigdir() {
     const noktalar = [...yerlesimler.keys()].map(konum);
-    if (noktalar.length) harita.fitBounds(noktalar, {
-      paddingTopLeft: genis ? [45, 55] : [22, 25],
-      paddingBottomRight: genis ? [45, 85] : [22, 90], // altta renk göstergesi var
+    if (sigdirildi || !noktalar.length || !$("#harita").clientWidth) return;
+    const genis = !Erisim.dar();
+    const alt = $("#gosterge").offsetHeight + (genis ? 65 : 35); // altta renk göstergesi var; panel açılınca bir satır büyüyebilir
+    harita.fitBounds(noktalar, {
+      paddingTopLeft: genis ? [45, 55] : [22, 25], paddingBottomRight: [genis ? 45 : 22, alt],
     });
+    sigdirildi = true;
   }
 
   // Aynı fonksiyon hem ilk çizimi hem durum değişince yenilemeyi yapar.
@@ -75,17 +97,20 @@ const Harita = (() => {
     }
   }
 
-  // Seçilen yerleşimler detay panelinin altında kalıyorsa haritayı kaydırır.
+  // Seçilen yerleşimler ekran dışındaysa haritayı kaydırır.
   function gorunurYap(...idler) {
-    const panel = $("#detay").getBoundingClientRect();
-    const genis = matchMedia("(min-width: 801px)").matches;
+    if (!$("#harita").clientWidth) return; // metinsel görünümdeyiz
+    harita.invalidateSize({ animate: false }); // detay paneli açılınca harita daralır
     for (const id of idler) {
-      if (konum(id)) harita.panInside(konum(id), {
-        paddingTopLeft: [40, 60], paddingBottomRight: [genis ? panel.width + 50 : 40, 40],
-      });
+      if (konum(id)) harita.panInside(konum(id), { paddingTopLeft: [40, 60], paddingBottomRight: [40, 60] });
     }
   }
 
-  addEventListener("resize", () => harita.invalidateSize());
+  // Pencere, panel veya yazı boyutu değişince harita yeni boyutuna uyar.
+  new ResizeObserver(() => {
+    harita.invalidateSize({ animate: false });
+    sigdir();
+  }).observe($("#harita"));
+
   return { yerlesimleriCiz, yollariCiz, gorunurYap };
 })();

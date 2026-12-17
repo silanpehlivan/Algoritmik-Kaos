@@ -28,6 +28,13 @@ Yarışma verisi `data/yerlesimler.json` (7 ilçe merkezi, 16 köy) ve `data/yol
 
 `python -m app.seed` her çalıştığında veritabanını JSON'dan baştan kurar; elle yapılan durum değişiklikleri ve geçmiş silinir.
 
+## Erişilebilirlik
+
+- **Erişilebilir Harita:** haritadaki bütün bilgiler metin ve düğme olarak; arama, ilçe ve hastane süzgeci.
+- **Sesli okuma:** tarayıcının yerleşik Türkçe sesi; yalnızca düğmeye basınca başlar, duraklatılıp durdurulabilir.
+- **Erişilebilirlik menüsü:** yüksek kontrast, %200'e kadar yazı boyutu, klavye yardımı. Tercihler yalnızca tarayıcıda saklanır.
+- WCAG 2.2 AA hedeflenir; uyumluluk belgesi değildir. Rota rehberi yalnızca altyapıdır, rota hesaplamaz.
+
 ## Testler
 
 ```bash
