@@ -4,6 +4,7 @@ Hata biçimi her yerde aynı: {"hata": "<açıklama>"}
   404 -> olmayan yol / yerleşim
   400 -> geçersiz parametre veya gövde (ör. durum = "acikk")
 """
+import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
@@ -14,6 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
+from app import ic_api
 from app.db import connect, init_schema
 from app.erisim import rapor as erisim_raporu
 from app.hava import GecersizSaat, hava_listesi, saat_coz
@@ -78,7 +80,8 @@ def openapi_belgesi():
                 cevaplar = islem["responses"]
                 cevaplar.pop("422", None)
                 if "requestBody" in islem:
-                    cevaplar["400"] = hata("Geçersiz gövde (ör. yeni_durum=acikk) ya da yol zaten bu durumda")
+                    cevaplar["400"] = hata("Geçersiz gövde (ör. yeni_durum=acikk) ya da yol zaten bu durumda"
+                                           if adres.endswith("/durum") else "Geçersiz gövde")
                 elif any(p["in"] == "query" for p in islem.get("parameters", [])):
                     cevaplar["400"] = hata("Geçersiz parametre değeri (ör. durum=acikk, sirala=boy)")
                 if "{" in adres:
@@ -294,6 +297,31 @@ def en_yakin_hastaneye_rota(kaynak: str, saat: str, arac: Literal["standart", "4
         return rota_bul(conn, kaynak, arac, saat)
     except GecersizSaat as e:
         raise HTTPException(400, str(e))
+
+
+# ---------- Modül 3: iç API ve sağlık ----------
+
+# İster 3.1: ajan servisinin araç olarak çağırdığı /ic/* (paylaşılan anahtar ister).
+app.include_router(ic_api.router_kur(conn))
+
+
+@app.get("/health", tags=["Sağlık"])
+def saglik():
+    """İster 3.4: servis ayakta mı, veritabanı ve hava verisi okunuyor mu. Anahtar istemez."""
+    try:
+        yerlesim = conn.execute("SELECT COUNT(*) FROM yerlesimler").fetchone()[0]
+        yol = conn.execute("SELECT COUNT(*) FROM yollar").fetchone()[0]
+    except sqlite3.Error as e:
+        return JSONResponse(status_code=503, content={
+            "durum": "hata", "servis": "cekirdek", "hata": f"Veritabanı okunamadı: {e}"})
+    hazir = yerlesim > 0 and yol > 0
+    return JSONResponse(status_code=200 if hazir else 503, content={
+        "durum": "ok" if hazir else "veri_yok",
+        "servis": "cekirdek",
+        "yerlesim": yerlesim,
+        "yol": yol,
+        "hava_kaydi": len(hava_listesi()),
+    })
 
 
 # ---------- Ön yüz ----------
