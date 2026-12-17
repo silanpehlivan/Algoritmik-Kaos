@@ -10,6 +10,8 @@ Anahtar tanımlı değilse iç API kapalıdır (503): anahtarsız çalışan bir
 """
 import hmac
 import os
+import secrets
+import sys
 from pathlib import Path
 
 from fastapi import HTTPException, Security
@@ -47,3 +49,27 @@ def servis_anahtari_dogrula(gelen: str | None = Security(_baslik)) -> None:
     # Sabit süreli karşılaştırma: yanlış anahtarın kaç karakteri tuttuğu süreden anlaşılmaz.
     if not gelen or not hmac.compare_digest(gelen.encode("utf-8"), beklenen.encode("utf-8")):
         raise HTTPException(401, f"Geçersiz ya da eksik servis anahtarı ({BASLIK} başlığı)")
+
+
+def anahtar_dosyasi_uret(yol: Path) -> bool:
+    """Dosya yoksa rastgele bir anahtar yazar (yalnızca sahibi okuyabilir). Yazdıysa True.
+
+    docker compose'daki `anahtar` servisi bunu ilk açılışta bir kez çalıştırır; anahtar
+    paylaşılan hacimde kalır, çekirdek, hava ve ajan servisleri aynı dosyayı okur.
+    """
+    if yol.exists() and yol.read_text(encoding="utf-8").strip():
+        return False
+    yol.parent.mkdir(parents=True, exist_ok=True)
+    tanitici = os.open(yol, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(tanitici, "w", encoding="utf-8") as f:
+        f.write(secrets.token_hex(32))
+    return True
+
+
+if __name__ == "__main__":
+    # python -m app.servis_anahtari /anahtar/servis_anahtari
+    hedef = Path(sys.argv[1] if len(sys.argv) > 1 else os.environ.get("SERVIS_ANAHTARI_DOSYASI", ""))
+    if not str(hedef):
+        sys.exit("Kullanım: python -m app.servis_anahtari <anahtar dosyası>")
+    print(f"{hedef}: yeni servis anahtarı üretildi" if anahtar_dosyasi_uret(hedef)
+          else f"{hedef}: servis anahtarı zaten var")
