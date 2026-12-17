@@ -18,7 +18,7 @@ def odak(sayfa, ozellik):
 
 def yerlesim_detayi(sayfa):
     sayfa.click('[data-anahtar="yer:TAT"]')
-    sayfa.locator("#detay dl").wait_for()
+    sayfa.locator("#detay dl").first.wait_for()
 
 
 def yol_detayi(sayfa):
@@ -276,4 +276,5 @@ def test_metin_gorunumunde_acilan_sayfada_gorsel_harita_sonradan_sigar(sayfa):
 
 def test_rota_yokken_rota_varmis_gibi_gosterilmez(sayfa):
     sayfa.click("[data-gorunum=metin]")
-    expect(sayfa.locator("#rota")).to_have_text("Henüz hesaplanmış rota yok. Rota hesaplama bu sürümde bulunmuyor.")
+    expect(sayfa.locator("#rota-metin")).to_contain_text("Henüz hesaplanmış rota yok.")
+    assert sayfa.locator("#harita .leaflet-rota-pane path, #harita .rota-uc").count() == 0

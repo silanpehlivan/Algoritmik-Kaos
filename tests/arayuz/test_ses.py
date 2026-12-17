@@ -98,7 +98,7 @@ def test_ilgisiz_yol_degisince_okuma_kesilmez(sayfa, sunucu, arka_plan_yenilemes
 def test_okunan_bilgi_degisince_uyarir_ve_yeniden_dinletir(sayfa, sunucu, arka_plan_yenilemesi, gorunum):
     kutu = tatvani_ac(sayfa, gorunum)
     kutu.get_by_role("button", name=OKU).click()
-    cumle_bitir(sayfa, 6)
+    cumle_bitir(sayfa, 7)
     assert okunan(sayfa)[-1] == "Bitlis Merkez: 25 kilometre, asfalt, açık."
 
     sunucu.durum_degistir("Y21", "kapali")  # Tatvan - Gölkenarı: az önce "açık" diye okundu
@@ -113,7 +113,7 @@ def test_okunan_bilgi_degisince_uyarir_ve_yeniden_dinletir(sayfa, sunucu, arka_p
     # Seste: cümle yarıda kesilmez, hemen ardından değişiklik söylenir, gerisi güncel okunur.
     assert sayfa.evaluate("sahteSes.kesilen") == 0
     cumle_bitir(sayfa, 5)
-    assert okunan(sayfa)[7:] == [
+    assert okunan(sayfa)[8:] == [
         "Dikkat, bilgi değişti.",
         "Gölkenarı: 9 kilometre, asfalt, kapalı.",
         "Ahlat: 40 kilometre, asfalt, riskli.",
@@ -124,7 +124,7 @@ def test_okunan_bilgi_degisince_uyarir_ve_yeniden_dinletir(sayfa, sunucu, arka_p
     yeniden.click()
     expect(kutu.get_by_role("button", name=OKU)).to_be_visible()
     assert okunan(sayfa)[-1] == "Seçilen yerleşim: Tatvan."
-    cumle_bitir(sayfa, 5)
+    cumle_bitir(sayfa, 6)
     assert okunan(sayfa)[-1] == "Gölkenarı: 9 kilometre, asfalt, kapalı."
 
 
@@ -156,7 +156,7 @@ def test_duraklatilmisken_degisirse_devamda_once_uyari_okunur(sayfa, sunucu, ark
 def test_panel_kapaninca_metinsel_haritadaki_okuma_surer(sayfa):
     kutu = tatvani_ac(sayfa, "metin")
     sayfa.click('[data-anahtar="yer:AHL"]')
-    sayfa.locator("#detay dl").wait_for()
+    sayfa.locator("#detay dl").first.wait_for()
     kutu.get_by_role("button", name=OKU).click()
     sayfa.click("#detay .kapat")
     assert sayfa.evaluate("sahteSes.kesilen") == 0

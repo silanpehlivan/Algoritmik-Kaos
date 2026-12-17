@@ -19,7 +19,7 @@ def yol_panelini_ac(sayfa, yol_id):
 
 def yerlesim_panelini_ac(sayfa, yerlesim_id):
     sayfa.click(f'[data-anahtar="yer:{yerlesim_id}"]')
-    sayfa.locator("#detay dl").wait_for()
+    sayfa.locator("#detay dl").first.wait_for()
 
 
 def test_yol_paneli_durum_ve_gecmisi_gunceller(sayfa, sunucu, arka_plan_yenilemesi):
