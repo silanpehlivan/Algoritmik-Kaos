@@ -110,6 +110,25 @@ python -m app.kapatma        # yolları kapatır, her biri için geçmişe AKOM 
 
 Senaryo günü 15 Ocak 2027. Hava verisi `data/hava.json` dosyasında: 7 ilçe × 24 saat için `kar_cm`, `ruzgar_kmh`, `sicaklik_c`.
 
+### Haritada saat seçici (2.4)
+
+Haritanın üstündeki saat seçici 00:00–23:00 arasındaki 24 saati sunar; sayfa 07:00 ile açılır. Saat listeden ya da ‹ › düğmeleriyle değişir, klavyeyle ve telefonda da kullanılır.
+
+Saat seçilince ön yüz `GET /api/risk?saat=HH` ister. Harita çizgileri, ipuçları, üstteki açık / riskli / kapalı sayıları, yol listesi ve açık detay paneli bu tek yanıttan güncellenir; sayfa yenilenmez, haritanın yeri ve yakınlığı değişmez.
+
+- **Renkler** yanıttaki nihai `durum` alanından gelir: elle kapatılan yol hiçbir saatte açık görünmez, elle riskli yol en az riskli görünür. Yol listesinin Durum süzgeci de seçili saatin nihai durumuna bakar.
+- **Yol detayındaki "Risk analizi"** nihai, hesaplanan ve manuel durumu ayrı ayrı, skoru etken puanları ve hava değerleriyle yazar. Formdaki değişiklik yalnızca manuel durumu etkiler, hesaplanan durum veritabanına yazılmaz.
+- **Veri alınamazsa** harita son başarılı saatte kalır, hangi saatin gösterildiği yazılır ve "Tekrar dene" düğmesi çıkar. Hızlı saat değişikliklerinde geç gelen eski yanıt yok sayılır. 15 saniyelik yenileme seçili saati korur.
+- **Başka ekranlar** (ör. rota) aynı saati `Saat.secili()` ile okuyabilir; saat değişince `document` üzerinde `saat-degisti` olayı yayılır.
+
+Arayüz testleri gerçek bir tarayıcı ve geçici bir veritabanı kullanır. Playwright kurulu değilse (CI'da olduğu gibi) atlanır:
+
+```bash
+pip install -r requirements-arayuz-test.txt
+python -m playwright install chromium
+python -m pytest -q tests/arayuz
+```
+
 ### Hava verisi (2.1)
 
 | Metot | Adres | Açıklama |
@@ -140,22 +159,3 @@ Skor 0–2 açık, 3–4 riskli, 5 ve üzeri kapalı. Manuel durum `yollar.durum
 Rota (2.3) için `app.risk.yol_durumlari(conn, saat)` her yolun o saatteki son durumunu `{yol_id: durum}` olarak verir.
 
 `data/ornek_testler.json` içindeki 5 yol sonucu `tests/test_risk.py` ile doğrulanıyor (Y01 07:00 açık 2, Y09 12:00 riskli 3, Y14 07:00 riskli 3, Y26 01:00 riskli 4, Y29 03:00 kapalı 6). Örnekler `yollar.json`'daki ilk durumlara göre hesaplanır. S1 kapatma listesi içe aktarılmış bir veritabanında Y14 elle kapatıldığı için kapalı görünür.
-
-### Haritada saat seçici (2.4)
-
-Haritanın üstündeki saat seçici 00:00–23:00 arasındaki 24 saati sunar; sayfa 07:00 ile açılır. Saat listeden ya da ‹ › düğmeleriyle değişir, klavyeyle ve telefonda da kullanılır.
-
-Saat seçilince ön yüz `GET /api/risk?saat=HH` ister. Harita çizgileri, ipuçları, üstteki açık / riskli / kapalı sayıları, yol listesi ve açık detay paneli bu tek yanıttan güncellenir; sayfa yenilenmez, haritanın yeri ve yakınlığı değişmez.
-
-- **Renkler** yanıttaki nihai `durum` alanından gelir: elle kapatılan yol hiçbir saatte açık görünmez, elle riskli yol en az riskli görünür. Yol listesinin Durum süzgeci de seçili saatin nihai durumuna bakar.
-- **Yol detayındaki "Risk analizi"** nihai, hesaplanan ve manuel durumu ayrı ayrı, skoru etken puanları ve hava değerleriyle yazar. Formdaki değişiklik yalnızca manuel durumu etkiler, hesaplanan durum veritabanına yazılmaz.
-- **Veri alınamazsa** harita son başarılı saatte kalır, hangi saatin gösterildiği yazılır ve "Tekrar dene" düğmesi çıkar. Hızlı saat değişikliklerinde geç gelen eski yanıt yok sayılır. 15 saniyelik yenileme seçili saati korur.
-- **Başka ekranlar** (ör. rota) aynı saati `Saat.secili()` ile okuyabilir; saat değişince `document` üzerinde `saat-degisti` olayı yayılır.
-
-Arayüz testleri gerçek bir tarayıcı ve geçici bir veritabanı kullanır. Playwright kurulu değilse (CI'da olduğu gibi) atlanır:
-
-```bash
-pip install -r requirements-arayuz-test.txt
-python -m playwright install chromium
-python -m pytest -q tests/arayuz
-```
