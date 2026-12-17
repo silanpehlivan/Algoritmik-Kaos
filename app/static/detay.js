@@ -89,13 +89,16 @@ const Detay = (() => {
     `${DURUM[k.eski_durum]} → ${DURUM[k.yeni_durum]}: ${k.gerekce}`,
     el("small", { textContent: `${k.degistiren}, ${new Date(k.zaman).toLocaleString("tr-TR")}` }));
 
-  function durumFormu(y) {
+  // Form yalnızca elle verilen durumu değiştirir; saate göre hesaplanan durum veritabanına yazılmaz.
+  function durumFormu(y, risk) {
     const hata = el("p", { className: "hata", hidden: true });
     hata.setAttribute("role", "alert");
     const dugme = el("button", { className: "birincil", textContent: "Durumu değiştir" });
     const form = el("form", {},
-      el("label", {}, "Yeni durum", el("select", { name: "yeni_durum" },
-        ...Object.keys(DURUM).filter((d) => d !== y.durum).map((d) => el("option", { value: d, textContent: DURUM[d] })))),
+      saatli(() => el("p", { className: "soluk", textContent:
+        `Şu anki manuel durum: ${DURUM[risk().manuel_durum]}. Buradaki seçim, havaya göre hesaplanan durumu değiştirmez.` })),
+      el("label", {}, "Yeni manuel durum", el("select", { name: "yeni_durum" },
+        ...Object.keys(DURUM).filter((d) => d !== y.manuel_durum).map((d) => el("option", { value: d, textContent: DURUM[d] })))),
       el("label", {}, "Değiştiren", el("input", { name: "degistiren", required: true, placeholder: "Ad soyad" })),
       el("label", {}, "Gerekçe", el("input", { name: "gerekce", required: true, placeholder: "Örn. tipi, görüş yok" })),
       hata, dugme);
@@ -144,7 +147,7 @@ const Detay = (() => {
         ]),
         saatli(() => riskBolumu(risk())),
         ...bolum("Uçlar", [y.baslangic, y.bitis].map((u) => listeSatiri(yerAdi(u), "Detayı aç", () => yerlesim(u))), ""),
-        el("h3", { textContent: "Durumu değiştir" }), durumFormu(y),
+        el("h3", { textContent: "Manuel durumu değiştir" }), durumFormu(y, risk),
         ...bolum("Durum geçmişi", (gecmis ?? []).map(gecmisSatiri).reverse(),
           gecmis ? "Henüz değişiklik yok." : "Geçmiş alınamadı."));
       Harita.gorunurYap(y.baslangic, y.bitis);

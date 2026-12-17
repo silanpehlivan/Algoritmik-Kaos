@@ -46,7 +46,8 @@ async function yollariSuz(form) {
 const yolListesi = listeKur({
   getir: yollariSuz, form: "#yol-filtre", liste: "#yol-liste",
   bosMesaj: "Bu filtreye uyan yol yok.",
-  satir: (y) => listeSatiri(yolAdi(y), `${sayi(y.uzunluk_km)} km, ${TIP[y.tip]}, hava: ${y.hava_bolgesi}`,
+  satir: (y) => listeSatiri(yolAdi(y), `${sayi(y.uzunluk_km)} km, ${TIP[y.tip]}, hava: ${y.hava_bolgesi}`
+    + (y.manuel_durum === "acik" ? "" : `, elle ${DURUM[y.manuel_durum].toLowerCase()}`),
     () => Detay.yol(y.id), rozet(y.durum)),
 });
 
@@ -97,7 +98,7 @@ async function yollariYenile() {
     ozetYaz(yollar, saat);
     Detay.yenile();
     if (!sonDurumlar) secenekleriYaz("#yol-filtre [name=hava_bolgesi]", yollar.map((y) => y.hava_bolgesi));
-    const durumlar = yollar.map((y) => y.id + y.durum).join();
+    const durumlar = yollar.map((y) => y.id + y.durum + y.manuel_durum).join();
     if (durumlar !== sonDurumlar) yolListesi(); // liste yalnızca gerçekten değişince yenilenir
     sonDurumlar = durumlar;
   } catch (hata) {
