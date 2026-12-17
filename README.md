@@ -205,6 +205,29 @@ Sol paneldeki **Hastane Rotası** sekmesinde başlangıç yerleşimi ve araç ti
 |---|---|---|---|
 | Çekirdek | `app/` | 8000 | Veri + risk + rota; arayüz ve `/api/*` aynen; ajan için `/ic/*` |
 | Ajan | `ajan/` | 8001 | `POST /api/sor`: doğal dildeki soru → gerekçeli JSON |
+| Hava | `app/hava_servisi.py` | 8002 | Hava kaynağı: `GET /hava?saat=` (gerçekte dış kaynak; ajan havayı buradan alır) |
+
+### Tek komutla çalıştırma (3.4)
+
+Gereksinim: Docker ve Docker Compose v2.
+
+```bash
+docker compose up --build
+```
+
+- Arayüz: http://localhost:8000, çekirdek API belgesi: http://localhost:8000/docs
+- Ajan: http://localhost:8001/docs (`POST /api/sor`)
+- Her serviste `GET /health`: http://localhost:8000/health, http://localhost:8001/health, http://localhost:8002/health
+
+İlk açılışta `anahtar` servisi rastgele bir servis anahtarı üretip paylaşılan bir Docker hacmine yazar ve kapanır; çekirdek, hava ve ajan anahtarı oradan okur. Anahtar repoda ya da imajda yoktur. Kendi anahtarınızı vermek ya da yapay zeka anahtarı eklemek için `.env.example` dosyasını `.env` olarak kopyalayıp doldurun (`.env` repoya girmez). Çekirdek her açılışta JSON verisini veritabanına baştan aktarır.
+
+```bash
+docker compose logs -f ajan     # ajanın adım logu (her satır bir JSON)
+docker compose stop hava        # hava kaynağı kesintisi (3.5 denemesi); geri açmak için: docker compose start hava
+docker compose down -v          # kapat ve anahtar hacmini sil
+```
+
+İmajlar root olmadan çalışır. Ajan imajında yalnızca `ajan/` klasörü vardır: çekirdeğin kodu ve verisi o imajda yoktur. CI'daki `docker compose` işi her push'ta servisleri kurar, `/health` uç noktalarını, anahtarsız isteğin 401 aldığını, ajanın çekirdeği anahtarla çağırabildiğini ve hava servisi durunca ajanın çökmediğini dener.
 
 ### Servisler arası kimlik doğrulama (3.1)
 
