@@ -20,19 +20,21 @@ def yol_idleri():
 
 
 def test_her_thread_kendi_baglantisini_kullanir():
-    kimlikler = set()
+    # Bağlantı nesneleri listede tutulur: thread bitince silinen bir nesnenin id'si
+    # sonraki thread'in yeni nesnesine verilebilir (Python 3.10'da oluyor), bu da testi yanıltır.
+    baglantilar = []
     kilit = threading.Lock()
 
     def al():
         with kilit:
-            kimlikler.add(id(main.conn._baglanti()))
+            baglantilar.append(main.conn._baglanti())
 
     threadler = [threading.Thread(target=al) for _ in range(4)]
     for t in threadler:
         t.start()
     for t in threadler:
         t.join()
-    assert len(kimlikler) == 4
+    assert len({id(b) for b in baglantilar}) == 4
 
 
 def test_ayni_anda_okuma_dogru_sonuc_verir(yol_idleri):
