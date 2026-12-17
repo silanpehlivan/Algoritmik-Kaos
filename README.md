@@ -265,7 +265,42 @@ Swagger: çekirdek http://localhost:8000/docs (iç API için sağ üstteki **Aut
 
 Ajan hiçbir hatada çökmez; hatalar `{"hata": "...", "istek_id": "..."}` döner: anlaşılmayan soru 400, çekirdeğe ulaşılamazsa 503, anahtar reddedilirse 502.
 
-Ajanın kodu: `ajan/cekirdek.py` çekirdek istemcisi (anahtarı ekler, her çağrıyı loglar), `ajan/akis.py` soruyu çözümleyen akış (3.2), `ajan/gerekce.py` gerekçe metni (3.3), `ajan/hava_yedegi.py` son bilinen hava (3.5), `ajan/gunluk.py` adım logu (3.4).
+Ajanın kodu: `ajan/cekirdek.py` çekirdek istemcisi (anahtarı ekler, her çağrıyı loglar), `ajan/akis.py` akış (3.2), `ajan/cozumleme.py` kural tabanlı soru çözümleyici, `ajan/yapay_zeka.py` isteğe bağlı yapay zeka çözümleyici, `ajan/gerekce.py` gerekçe metni (3.3), `ajan/hava_yedegi.py` son bilinen hava (3.5), `ajan/gunluk.py` adım logu (3.4).
+
+### Soru sorma (3.2)
+
+Ajan anlar, motor hesaplar, ajan açıklar (`ajan/akis.py`):
+
+1. **Çözümleme:** sorudan kaynak yerleşim, saat ve araç tipi çıkarılır. Örnek: "Saat 10:00'da Taşlıyamaç'tan ambulans çıkarsa…" → `K06`, `10`, `4x4`.
+2. **Araç çağrıları:** çekirdeğe sırayla `yerlesimler`, `hava`, `rota` (`POST /ic/rota`) ve `riskler` (`POST /ic/risk`) çağrıları yapılır. Her çağrı anahtarla gider ve loglanır.
+3. **Cevap:** hedef, maliyet, yollar ve skorlar olduğu gibi çekirdekten alınır, ajan sayı üretmez. Gerekçe `ajan/gerekce.py` (3.3) ile yazılır. O fonksiyon boş dönerse rotadaki her yol ve kaynaktan çıkıp araca kapalı olan yollar, çekirdeğin skor ve etkenleriyle yazılır.
+
+```bash
+curl -X POST localhost:8001/api/sor -H "Content-Type: application/json" \
+  -d '{"soru": "Saat 10:00\u0027da Taşlıyamaç\u0027tan ambulans çıkarsa hangi hastaneye gider, hangi yoldan?"}'
+```
+
+```json
+{
+  "soru": "Saat 10:00'da Taşlıyamaç'tan ambulans çıkarsa hangi hastaneye gider, hangi yoldan?",
+  "cevap": "Mutki, 17 birim maliyetle ulaşılır.",
+  "rota": ["Y18", "Y17"],
+  "gerekce": ["Y18 açık (skor 2: yol tipi +1, kar +1): 10 birim", "Y17 açık (skor 1: kar +1): 7 birim"],
+  "hava_verisi": "güncel",
+  "sonuc": "ULAŞILDI", "hedef": "MUT", "hedef_ad": "Mutki", "maliyet": 17.0,
+  "sorgu": {"kaynak": "K06", "kaynak_ad": "Taşlıyamaç", "saat": "10:00", "arac": "4x4", "cozumleme": "kural", "varsayimlar": []}
+}
+```
+
+- **Çözümleme yolları:**
+  - `ANTHROPIC_API_KEY` tanımlıysa soru Claude ile çözümlenir (`ajan/yapay_zeka.py`, varsayılan model `claude-opus-5-5`, `YZ_MODELI` ile değişir). Model yalnızca listedeki bir yer id'sini, saati ve aracı seçer. Seçimi ajan denetler.
+  - Anahtar yoksa ya da yapay zeka çağrısı başarısız olursa, reddedilirse veya geçersiz bir seçim dönerse ajan kural tabanlı çözümleyiciyle çalışır (`ajan/cozumleme.py`). Hangi yolun kullanıldığı cevaptaki `sorgu.cozumleme` alanında yazar.
+- **Kural tabanlı çözümleyicinin anladıkları:**
+  - **Yer:** yerleşim adı ya da `K06` gibi bir id. Türkçe harf ve büyük/küçük harf farkı önemsizdir. Soruda birden çok yer geçiyorsa "-dan/-den" ekli olan kaynak sayılır.
+  - **Saat:** `10:00`, `10.00`, "saat 10", "10'da", "akşam 8" (20), "gece yarısı" (0), "öğlen" (12).
+  - **Araç:** ambulans, 4x4, dört çeker, arazi aracı, cip → `4x4`; araba, otomobil, standart → `standart`. Araç belirtilmezse standart sayılır ve bu, `sorgu.varsayimlar` içinde yazar.
+- **Anlaşılmayan soru 400 döner ve ajan çökmez:** bilinmeyen yer, saat yok, `07:30` gibi dakikalı saat (veri saatlik), iki kaynak adayı, hem ambulans hem araba. Hata metni neyin eksik olduğunu söyler.
+- **Hiçbir hastaneye yol yoksa** cevap yine 200 döner: `sonuc` = `ULAŞILAMAZ` olur ve gerekçede kaynaktan çıkan yolların neden kapalı olduğu yazar.
 
 ### Adım logu (3.4)
 
