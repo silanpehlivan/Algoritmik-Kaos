@@ -142,21 +142,27 @@ class DurumDegisikligi(BaseModel):
 
 @app.patch("/api/yollar/{yol_id}/durum")
 def yol_durumu_degistir(yol_id: str, istek: DurumDegisikligi):
-    """İster 1.5: durumu değiştirir ve kim / ne zaman / eski -> yeni / gerekçe olarak geçmişe yazar."""
-    yol = yol_getir(yol_id)  # yoksa 404; geçersiz yeni_durum zaten 400
-    eski = yol["durum"]
-    if eski == istek.yeni_durum:
-        raise HTTPException(400, f"Yol zaten '{eski}' durumunda: {yol_id}")
-    zaman = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    with conn:  # güncelleme ve geçmiş kaydı birlikte yazılır ya da hiçbiri yazılmaz
+    """İster 1.5: durumu değiştirir ve kim / ne zaman / eski -> yeni / gerekçe olarak geçmişe yazar.
+
+    Eski durumu okuma, aynı durum kontrolü, güncelleme ve geçmiş kaydı tek işlemdedir.
+    BEGIN IMMEDIATE yazma kilidini okumadan önce alır: aynı anda gelen ikinci istek
+    birincinin bitmesini bekler ve onun yazdığı durumu "eski" olarak görür.
+    """
+    with conn:  # hata yoksa commit; 404 / 400 / veritabanı hatasında rollback, hiçbir şey yazılmaz
+        conn.execute("BEGIN IMMEDIATE")
+        eski = yol_getir(yol_id)["durum"]  # yoksa 404; geçersiz yeni_durum zaten 400
+        if eski == istek.yeni_durum:
+            raise HTTPException(400, f"Yol zaten '{eski}' durumunda: {yol_id}")
+        zaman = datetime.now(timezone.utc).isoformat(timespec="seconds")  # kilit içinde: sıra bozulmaz
         conn.execute("UPDATE yollar SET durum = ? WHERE id = ?", (istek.yeni_durum, yol_id))
         cur = conn.execute(
             "INSERT INTO yol_durum_gecmisi (yol_id, degistiren, zaman, eski_durum, yeni_durum, gerekce)"
             " VALUES (?, ?, ?, ?, ?, ?)",
             (yol_id, istek.degistiren, zaman, eski, istek.yeni_durum, istek.gerekce),
         )
-    kayit = conn.execute("SELECT * FROM yol_durum_gecmisi WHERE id = ?", (cur.lastrowid,)).fetchone()
-    return {"yol": yol_getir(yol_id), "degisiklik": dict(kayit)}
+        kayit = conn.execute("SELECT * FROM yol_durum_gecmisi WHERE id = ?", (cur.lastrowid,)).fetchone()
+        yol = yol_getir(yol_id)
+    return {"yol": yol, "degisiklik": dict(kayit)}
 
 
 @app.get("/api/yollar/{yol_id}/gecmis")
