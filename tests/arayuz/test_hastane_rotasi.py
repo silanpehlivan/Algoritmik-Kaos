@@ -206,6 +206,20 @@ def test_rota_gorunur_alana_sigar(sayfa_ac, sunucu, kaynak, genislik, yukseklik)
     assert tasan == []
 
 
+@pytest.mark.parametrize("gecis", ["text=Haritada göster", "[data-gorunum=gorsel]"], ids=["dugme", "sekme"])
+def test_metinsel_gorunumde_bulunan_rota_haritada_yakindan_gosterilir(sayfa, gecis):
+    sayfa.click("[data-gorunum=metin]")
+    rota_bul(sayfa, "K06", "4x4")
+    sayfa.click(gecis)
+    expect(sayfa.locator("#harita")).to_be_visible()
+    harita_durdu(sayfa)
+    uzaklik = sayfa.evaluate("""() => {
+        const [a, b] = ["Taşlıyamaç", "Mutki"].map((ad) => document.querySelector(`#harita .isaret[title="${ad}"]`).getBoundingClientRect());
+        return Math.hypot(a.x - b.x, a.y - b.y);
+    }""")
+    assert uzaklik > 200  # başlangıç görünümünde iki yer 60 pikselden yakındır
+
+
 def test_rota_bandi_risk_renklerinin_altinda_kalir(sayfa, sunucu):
     rota_bul(sayfa, "K15", "4x4")
     harita_durdu(sayfa)

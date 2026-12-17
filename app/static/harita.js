@@ -167,6 +167,7 @@ const Harita = (() => {
   };
 
   function rotayaGit() {
+    if (!$("#harita").clientWidth) $("[data-gorunum=gorsel]").click(); // metinsel görünümdeyiz
     if (Erisim.dar()) $("#harita-alani").scrollIntoView();
     secilenler = rotaDuraklari;
     secilenleriGoster(true);
@@ -218,7 +219,7 @@ const Harita = (() => {
       if (alt - ust < 200) $("#harita-alani").scrollIntoView();
     }
     haritadanSecildi = false;
-    secilenleriGoster();
+    secilenleriGoster(false);
   }
 
   // Detay paneli kapanınca çağrılır. Haritadan seçilmişse ve kullanıcı bu arada haritayı kendisi
@@ -235,8 +236,11 @@ const Harita = (() => {
   }
 
   // yakinlas: görünüyor olsa bile harita seçilenlere sığacak kadar yakınlaşır (yeni hesaplanan rota).
-  function secilenleriGoster(yakinlas = false) {
+  let yakinlasmaBekliyor = false; // rota metinsel görünümdeyken hesaplandı: harita açılınca yakınlaşılır
+  function secilenleriGoster(yakinlas = yakinlasmaBekliyor) {
+    if (!$("#harita").clientWidth) yakinlasmaBekliyor = yakinlas;
     if (!secilenler.length || !$("#harita").clientWidth) return; // seçim yok ya da metinsel görünümdeyiz
+    yakinlasmaBekliyor = false;
     if (yakinlasiyor) { // Leaflet bu sırada gelen hareket isteğini yok sayıyor; bitince yapılır
       harita.once("zoomend", () => secilenleriGoster(yakinlas));
       return;
