@@ -36,7 +36,7 @@ Harita altlığı (OpenStreetMap) internetten gelir. Gelmezse uyarı çıkar, ye
 - **Sesli okuma:** tarayıcının yerleşik Türkçe sesi; yalnızca düğmeye basınca başlar, duraklatılıp durdurulabilir. Cihazda Türkçe ses yoksa uyarı çıkar (Windows'ta Konuşma ayarları > Sesleri yönet > Ses ekle).
 - **Canlı güncelleme:** ekranlar 15 saniyede bir ve sekmeye dönünce yenilenir. Açık panel güncellenirken klavye odağı, yazılmakta olan form ve süren sesli okuma korunur; okunan bilgi değiştiyse kullanıcıya bildirilir.
 - **Erişilebilirlik menüsü:** yüksek kontrast, %200'e kadar yazı boyutu, klavye yardımı. Tercihler yalnızca tarayıcıda saklanır.
-- WCAG 2.2 AA hedeflenir; uyumluluk belgesi değildir. Rota rehberi yalnızca altyapıdır, rota hesaplamaz.
+- WCAG 2.2 AA hedeflenir; uyumluluk belgesi değildir.
 
 ## Testler
 
@@ -138,7 +138,8 @@ Saat seçilince ön yüz `GET /api/risk?saat=HH` ister. Harita çizgileri, ipuç
 - **Renkler** yanıttaki nihai `durum` alanından gelir: elle kapatılan yol hiçbir saatte açık görünmez, elle riskli yol en az riskli görünür. Yol listesinin Durum süzgeci de seçili saatin nihai durumuna bakar.
 - **Yol detayındaki "Risk analizi"** nihai, hesaplanan ve manuel durumu ayrı ayrı, skoru etken puanları ve hava değerleriyle yazar. Formdaki değişiklik yalnızca manuel durumu etkiler, hesaplanan durum veritabanına yazılmaz.
 - **Veri alınamazsa** harita son başarılı saatte kalır, hangi saatin gösterildiği yazılır ve "Tekrar dene" düğmesi çıkar. Hızlı saat değişikliklerinde geç gelen eski yanıt yok sayılır. 15 saniyelik yenileme seçili saati korur.
-- **Başka ekranlar** (ör. rota) aynı saati `Saat.secili()` ile okuyabilir; saat değişince `document` üzerinde `saat-degisti` olayı yayılır.
+- **Detay panelindeki hava durumu** (`/api/hava`) yerleşimin ilçesi ya da yolun hava bölgesi için, aynı saatte gösterilir.
+- **Başka ekranlar** aynı saati `Saat.secili()` ile okur; saat değişince `document` üzerinde `saat-degisti` olayı yayılır. Hastane rotası böyle güncellenir.
 
 ### Hava verisi (2.1)
 
@@ -184,3 +185,13 @@ Bir yerleşimden en yakın hastaneye rota (`app/rota.py`). Yolların o saatteki 
 | GET | `/api/rota?kaynak=K06&arac=4x4&saat=07` | `sonuc` (`ULAŞILDI` / `ULAŞILAMAZ`), `hedef`, `maliyet`, `yollar` (sırayla yol id'leri) ve `adimlar` (her yolun yönü, durumu, maliyeti). `arac` = `standart` (varsayılan) / `4x4`. Olmayan yerleşim 404; geçersiz saat ya da araç 400. `ULAŞILAMAZ` bir hata değil, cevaptır: 200 döner. |
 
 `data/ornek_testler.json` içindeki 2 rota sorgusu `tests/test_rota.py` ile doğrulanıyor (K06 4x4 07:00 → MUT, 17, Y18 + Y17; K09 standart 07:00 → TAT, 9, Y21). Aynı dosyada küçük, elle kurulmuş bir harita üzerinde rota birim testleri var (2.5).
+
+### Hastane Rotası ekranı
+
+Sol paneldeki **Hastane Rotası** sekmesinde başlangıç yerleşimi ve araç tipi seçilir; saat, haritanın üstündeki seçiciden gelir. Sonucu `/api/rota` hesaplar, ön yüz yol aramaz.
+
+- **Gerçek mesafe** adımların `uzunluk_km` toplamıdır. **Ağırlıklı maliyet** API'nin `maliyet` alanıdır; riskli yolu 1,5 katı saydığı için kilometre değildir.
+- **Haritada** rota, yolların altına çizilen mavi bir banttır; risk renkleri ve desenleri üstünde görünür. Başlangıç ve hastane halkayla, adımlar sıra numarasıyla işaretlenir.
+- **Yeniden hesaplama:** saat ya da bir yolun durumu değişince rota "güncel değil" diye işaretlenir ve kendiliğinden yenilenir. Yanıt gelmezse uyarı ve "Tekrar dene" kalır.
+- **Erişilebilirlik:** aynı rota Erişilebilir Harita'da metin olarak durur ve düğmeyle sesli okunur.
+- Aynı sekmedeki **Hastaneye ulaşamayan köyler** S1 raporudur (`/api/analiz/hastaneye-ulasamayan-koyler`): yalnızca elle kapatılan yollara bakar, saate ve havaya bağlı değildir.
