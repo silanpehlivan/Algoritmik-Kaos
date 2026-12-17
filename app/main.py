@@ -48,6 +48,42 @@ async def gecersiz_istek(_: Request, exc: RequestValidationError):
     return JSONResponse(status_code=400, content={"hata": "Geçersiz istek", "detay": alanlar})
 
 
+# Swagger (/docs) gerçek hata kodlarını göstersin: FastAPI belgeye 422 yazar ama API 400 döner;
+# {id} içeren adreslerde 404 de belgelensin. Yalnızca belge değişir, API davranışı aynı kalır.
+_fastapi_openapi = app.openapi
+
+
+def openapi_belgesi():
+    if app.openapi_schema is None:
+        belge = _fastapi_openapi()
+        semalar = belge.setdefault("components", {}).setdefault("schemas", {})
+        semalar.pop("HTTPValidationError", None)
+        semalar.pop("ValidationError", None)
+        semalar["Hata"] = {
+            "type": "object", "required": ["hata"],
+            "properties": {"hata": {"type": "string"}, "detay": {"type": "array", "items": {"type": "object"}}},
+        }
+
+        def hata(aciklama):
+            return {"description": aciklama,
+                    "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Hata"}}}}
+
+        for adres, islemler in belge["paths"].items():
+            for islem in islemler.values():
+                cevaplar = islem["responses"]
+                cevaplar.pop("422", None)
+                if "requestBody" in islem:
+                    cevaplar["400"] = hata("Geçersiz gövde (ör. yeni_durum=acikk) ya da yol zaten bu durumda")
+                elif any(p["in"] == "query" for p in islem.get("parameters", [])):
+                    cevaplar["400"] = hata("Geçersiz parametre değeri (ör. durum=acikk, sirala=boy)")
+                if "{" in adres:
+                    cevaplar["404"] = hata("Kayıt bulunamadı")
+    return app.openapi_schema
+
+
+app.openapi = openapi_belgesi
+
+
 def yol_getir(yol_id: str) -> dict:
     row = conn.execute("SELECT * FROM yollar WHERE id = ?", (yol_id,)).fetchone()
     if row is None:
