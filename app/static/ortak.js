@@ -38,10 +38,45 @@ function rozet(durum, metin = DURUM[durum]) {
   return el("span", { className: "rozet " + durum }, simge, metin);
 }
 
-// Ekran okuyucuya kısa bildirim (aria-live alanı). Önce boşaltılır ki aynı metin de yeniden okunsun.
+// Ekran okuyucuya kısa bildirim. Her ileti aria-live alanına ayrı satır olarak eklenir:
+// art arda gelen bildirimler birbirini silmez, aynı metin yeniden eklenince yeniden okunur.
 function duyur(metin) {
-  $("#duyuru").textContent = "";
-  setTimeout(() => { $("#duyuru").textContent = metin; }, 100);
+  const ileti = el("p", { textContent: metin });
+  $("#duyuru").append(ileti);
+  setTimeout(() => ileti.remove(), 10000);
+}
+
+// ---------- Arka plan yenilemesi: kullanıcının yaptığı iş bozulmadan ekranı güncelleme ----------
+
+// Kutunun içini yeni düğümlere göre günceller ama aynı kalanlara dokunmaz. Böylece klavye odağı,
+// kaydırma konumu ve data-koru taşıyan parçalar (form, ses düğmeleri) olduğu gibi kalır.
+// Satırların data-anahtar değeri farklıysa düğüm bütünüyle değişir; eski satırın tıklama işlevi kalmaz.
+function yerindeYenile(kutu, yeniler) {
+  const eskiler = [...kutu.childNodes];
+  if (eskiler.length !== yeniler.length) {
+    kutu.replaceChildren(...yeniler);
+    return;
+  }
+  eskiler.forEach((eski, i) => {
+    const yeni = yeniler[i];
+    if (eski.isEqualNode(yeni) || eski.dataset?.koru) return;
+    const yalnizIciFarkli = yeni.childNodes.length && eski.cloneNode().isEqualNode(yeni.cloneNode());
+    if (yalnizIciFarkli) yerindeYenile(eski, [...yeni.childNodes]);
+    else eski.replaceWith(yeni);
+  });
+}
+
+// Liste baştan çizilirken odağı aynı kayıtta (data-anahtar) tutar. Kayıt artık listede yoksa
+// (ör. süzgece uymuyorsa) odak aynı sıradaki kayda geçer, sayfanın başına düşmez.
+function odagiKoru(kutu, ciz) {
+  const kayitlar = () => [...kutu.querySelectorAll("[data-anahtar]")];
+  const odak = document.activeElement;
+  const sira = kayitlar().indexOf(odak);
+  ciz();
+  if (sira < 0) return;
+  const yeni = kayitlar();
+  const hedef = yeni.find((d) => d.dataset.anahtar === odak.dataset.anahtar) ?? yeni[Math.min(sira, yeni.length - 1)];
+  hedef?.focus({ preventScroll: true });
 }
 
 // ---------- Metin anlatımı: detay paneli, metinsel harita ve sesli okuma aynı cümleleri kullanır ----------

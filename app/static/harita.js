@@ -19,13 +19,25 @@ const Harita = (() => {
   const yerlesimKatmani = L.layerGroup().addTo(harita);
   const cizgiler = new Map(); // yol id -> haritadaki çizgi
 
-  // Altlık internetten gelir. Gelmezse yalnızca uyarı çıkar, diğer katmanlar çalışır.
-  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 18, attribution: "© OpenStreetMap katkıcıları",
+  // Altlık (OpenStreetMap) internetten gelir. Gelmezse yalnızca uyarı çıkar; yerleşimler ve yollar
+  // altlıktan bağımsız çizilir. referrerPolicy: OpenStreetMap, hangi siteden geldiğini bildirmeyen
+  // istekleri engelleyebiliyor (osm.wiki/Blocked), bu yüzden açıkça istenir.
+  const altlik = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 18, referrerPolicy: "strict-origin-when-cross-origin",
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> katkıcıları',
   })
-    .on("tileerror", () => { $("#altlik-uyari").hidden = false; })
+    .on("tileerror", () => {
+      if ($("#harita .leaflet-tile-loaded")) return; // bir kısmı geldiyse altlık çalışıyor demektir
+      const neden = navigator.onLine ? "OpenStreetMap sunucusuna ulaşılamadı" : "internet bağlantısı yok";
+      const metin = `Harita altlığı yüklenemedi: ${neden}. Yerleşimler ve yollar kullanılabilir.`;
+      if ($("#altlik-uyari").textContent !== metin) $("#altlik-uyari").textContent = metin;
+      $("#altlik-uyari").hidden = false;
+    })
     .on("tileload", () => { $("#altlik-uyari").hidden = true; })
     .addTo(harita);
+  // Bağlantı dönünce altlık kendiliğinden gelsin. Katman çıkarılıp yeniden eklenir, çünkü
+  // redraw() kesirli yakınlaştırmada (zoomSnap) geçersiz karo adresi istiyor.
+  addEventListener("online", () => altlik.remove().addTo(harita));
 
   const konum = (id) => { const y = yerlesimler.get(id); return y && [y.lat, y.lon]; };
 
@@ -86,14 +98,16 @@ const Harita = (() => {
         console.warn("Ucu bilinmeyen yol çizilmedi:", yol.id);
         continue;
       }
-      cizgiler.set(yol.id, {
-        gorunen: L.polyline(uclar, { weight: 5, interactive: false, ...YOL_STILI[yol.durum] }).addTo(yolKatmani),
-        // Üstteki saydam kalın çizgi, ince yola tıklamayı (özellikle telefonda) kolaylaştırır.
-        tiklanan: L.polyline(uclar, { weight: 20, opacity: 0 })
-          .bindTooltip(etiket, { sticky: true })
-          .on("click", () => tiklaninca(yol.id))
-          .addTo(yolKatmani),
-      });
+      const gorunen = L.polyline(uclar, { weight: 5, interactive: false, ...YOL_STILI[yol.durum] }).addTo(yolKatmani);
+      // Üstteki saydam kalın çizgi, ince yola tıklamayı (özellikle telefonda) kolaylaştırır.
+      const tiklanan = L.polyline(uclar, { weight: 20, opacity: 0 })
+        .bindTooltip(etiket, { sticky: true })
+        .on("click", () => tiklaninca(yol.id))
+        .addTo(yolKatmani);
+      // Leaflet, ipucu bağlanan çizgiyi adsız bir Tab durağı yapıyor: 30 yol, 30 boş durak.
+      // Yollara klavyeyle Yollar listesinden ve Erişilebilir Harita'dan ulaşılır.
+      tiklanan.getElement().setAttribute("tabindex", "-1");
+      cizgiler.set(yol.id, { gorunen, tiklanan });
     }
   }
 

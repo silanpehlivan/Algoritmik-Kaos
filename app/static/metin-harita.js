@@ -3,8 +3,11 @@
 
 const MetinHarita = (() => {
   const form = $("#metin-filtre");
-  let secili = null; // seçili yerleşimin id'si
-  let sonIstek = 0;
+  const kutu = $("#metin-secilen");
+  let secilenId = null; // listede işaretli yerleşim
+  let secilen = null; // ekranda ayrıntısı duran yerleşimin verisi
+  let sonIstek = 0; // geç gelen eski yanıt yenisinin üzerine yazmasın
+  let sonYenileme = 0; // aynı koruma, arka plan yenilemesi için
 
   // "tasliyamac" yazınca da "Taşlıyamaç" bulunsun.
   const sade = (s) => s.toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replaceAll("ı", "i");
@@ -16,7 +19,7 @@ const MetinHarita = (() => {
     $("#metin-sonuclar").replaceChildren(...bulunan.map((y) => {
       const li = listeSatiri(y.ad, `${y.tur === "merkez" ? "İlçe merkezi" : "Köy"}, ${y.ilce}${y.hastane ? ", hastane var" : ""}`,
         () => sec(y.id), null, "metin:" + y.id);
-      li.firstChild.setAttribute("aria-pressed", y.id === secili);
+      li.firstChild.setAttribute("aria-pressed", y.id === secilenId);
       return li;
     }));
     if (!bulunan.length) $("#metin-sonuclar").append(el("li", { className: "mesaj", textContent: "Bu aramaya uyan yerleşim yok." }));
@@ -32,50 +35,61 @@ const MetinHarita = (() => {
   });
   form.addEventListener("submit", (olay) => olay.preventDefault());
 
-  function sec(id) {
-    secili = id;
+  const al = (id) => api("/yerlesimler/" + encodeURIComponent(id));
+
+  const icerik = (y) => [
+    el("h3", { textContent: `Seçilen yerleşim: ${y.ad}`, tabIndex: -1 }),
+    Ses.denetim(() => yerlesimMetni(secilen)),
+    el("p", {}, ...[
+      `Tür: ${y.tur === "merkez" ? "İlçe merkezi" : "Köy"}`, `İlçe: ${y.ilce}`, `Rakım: ${olcu(y.rakim_m)} metre`,
+      ...(y.nufus == null ? [] : [`Nüfus: ${y.nufus}`]),
+      `Konum: ${olcu(y.lat)} kuzey, ${olcu(y.lon)} doğu`, `Hastane: ${y.hastane ? "Var" : "Yok"}`,
+    ].flatMap((satir) => [satir, el("br")])),
+    el("h4", { textContent: `Bağlı yollar (${y.bagli_yollar.length})` }),
+    el("ul", { className: "liste cerceve" }, ...y.bagli_yollar.map((r) =>
+      listeSatiri(yolCumlesi(r, r.komsu_ad), "Yol detayını aç", () => Detay.yol(r.id), null, "metin-yol:" + r.id))),
+    el("h4", { textContent: `Komşu yerleşimler (${y.komsular.length})` }),
+    el("ul", { className: "liste cerceve" }, ...y.komsular.map((k) =>
+      listeSatiri(k.ad, k.hastane ? "Hastane var. Bu yerleşimi seç" : "Bu yerleşimi seç", () => sec(k.id), null, "metin-komsu:" + k.id))),
+  ];
+
+  // Kullanıcı bir yerleşim seçti: ayrıntı baştan çizilir, odak başlığa gider.
+  async function sec(id) {
+    const istek = ++sonIstek;
+    secilenId = id;
     for (const d of document.querySelectorAll("#metin-sonuclar button")) {
       d.setAttribute("aria-pressed", d.dataset.anahtar === "metin:" + id);
     }
-    return yukle(true);
-  }
-
-  // odakla: kullanıcı seçtiyse odak başlığa gider; arka plandaki yenilemede odak yerinde kalır.
-  async function yukle(odakla) {
-    const istek = ++sonIstek;
-    const kutu = $("#metin-secilen");
     Ses.durdur();
     try {
-      const y = await api("/yerlesimler/" + encodeURIComponent(secili));
+      const y = await al(id);
       if (istek !== sonIstek) return;
-      const odak = kutu.contains(document.activeElement) ? document.activeElement.dataset.anahtar : null;
-      const baslik = el("h3", { textContent: `Seçilen yerleşim: ${y.ad}`, tabIndex: -1 });
-      kutu.replaceChildren(
-        baslik,
-        Ses.denetim(() => yerlesimMetni(y)),
-        el("p", {}, ...[
-          `Tür: ${y.tur === "merkez" ? "İlçe merkezi" : "Köy"}`, `İlçe: ${y.ilce}`, `Rakım: ${olcu(y.rakim_m)} metre`,
-          ...(y.nufus == null ? [] : [`Nüfus: ${y.nufus}`]),
-          `Konum: ${olcu(y.lat)} kuzey, ${olcu(y.lon)} doğu`, `Hastane: ${y.hastane ? "Var" : "Yok"}`,
-        ].flatMap((satir) => [satir, el("br")])),
-        el("h4", { textContent: `Bağlı yollar (${y.bagli_yollar.length})` }),
-        el("ul", { className: "liste cerceve" }, ...y.bagli_yollar.map((r) =>
-          listeSatiri(yolCumlesi(r, r.komsu_ad), "Yol detayını aç", () => Detay.yol(r.id), null, "metin-yol:" + r.id))),
-        el("h4", { textContent: `Komşu yerleşimler (${y.komsular.length})` }),
-        el("ul", { className: "liste cerceve" }, ...y.komsular.map((k) =>
-          listeSatiri(k.ad, k.hastane ? "Hastane var. Bu yerleşimi seç" : "Bu yerleşimi seç", () => sec(k.id), null, "metin-komsu:" + k.id))));
-      if (odakla) baslik.focus();
-      else if (odak) [...kutu.querySelectorAll("button")].find((d) => d.dataset.anahtar === odak)?.focus();
+      secilen = y;
+      kutu.replaceChildren(...icerik(y));
+      kutu.querySelector("h3").focus();
     } catch (hata) {
-      if (istek === sonIstek) kutu.replaceChildren(hataKutusu(hata, () => yukle(odakla)));
+      if (istek !== sonIstek) return;
+      secilen = null;
+      kutu.replaceChildren(hataKutusu(hata, () => sec(id)));
     }
   }
 
-  // Yol durumları değişince uygulama.js çağırır.
-  function yenile(yollar) {
-    const kutu = $("#metin-yollar");
-    const odak = kutu.contains(document.activeElement) ? document.activeElement.dataset.anahtar : null;
-    kutu.replaceChildren(...["kapali", "riskli", "acik"].flatMap((d) => {
+  // Arka plan yenilemesi (uygulama.js çağırır): odak yerinde kalır, süren okuma kesilmez.
+  async function yenile() {
+    const onceki = secilen;
+    const istek = ++sonYenileme;
+    if (!onceki) return;
+    const y = await al(onceki.id).catch(() => null);
+    // Alınamadıysa eldeki bilgi kalır. Bu arada başka yerleşim seçildiyse yanıt artık eskidir.
+    if (!y || onceki !== secilen || istek !== sonYenileme) return;
+    secilen = y;
+    yerindeYenile(kutu, icerik(y));
+    Ses.bilgiYenilendi();
+  }
+
+  // Bütün yollar, duruma göre gruplanmış. Yol durumları değişince uygulama.js çağırır.
+  function yollariYaz(yollar) {
+    const gruplar = ["kapali", "riskli", "acik"].flatMap((d) => {
       const grup = yollar.filter((y) => y.durum === d);
       return [
         el("h4", { textContent: `${DURUM[d]} yollar (${grup.length})` }),
@@ -84,10 +98,9 @@ const MetinHarita = (() => {
             listeSatiri(yolCumlesi(y, yolAdi(y)), "Yol detayını aç", () => Detay.yol(y.id), null, "metin-durum:" + y.id)))
           : el("p", { className: "soluk", textContent: "Yok." }),
       ];
-    }));
-    if (odak) [...kutu.querySelectorAll("button")].find((b) => b.dataset.anahtar === odak)?.focus();
-    if (secili) yukle(false);
+    });
+    odagiKoru($("#metin-yollar"), () => $("#metin-yollar").replaceChildren(...gruplar));
   }
 
-  return { ara, yenile };
+  return { ara, yenile, yollariYaz };
 })();

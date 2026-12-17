@@ -11,18 +11,15 @@ function listeKur({ adres, form, liste, satir, bosMesaj }) {
   let sonIstek = 0;
   async function yenile() {
     const istek = ++sonIstek;
-    const yaz = (...icerik) => { if (istek === sonIstek) $(liste).replaceChildren(...icerik); };
+    const yaz = (...icerik) => odagiKoru($(liste), () => $(liste).replaceChildren(...icerik));
     if (!$(liste).children.length) yaz(el("li", { className: "mesaj", textContent: "Yükleniyor…" }));
     try {
       const kayitlar = await api(adres + sorgu($(form)));
       if (istek !== sonIstek) return;
-      const odak = document.activeElement?.dataset?.anahtar; // yenilemede klavye odağı kaybolmasın
-      const odakListede = $(liste).contains(document.activeElement);
       yaz(...(kayitlar.length ? kayitlar.map(satir) : [el("li", { className: "mesaj", textContent: bosMesaj })]));
-      if (odakListede) [...$(liste).querySelectorAll("button")].find((d) => d.dataset.anahtar === odak)?.focus();
       return kayitlar.length;
     } catch (hata) {
-      yaz(el("li", {}, hataKutusu(hata, yenile)));
+      if (istek === sonIstek) yaz(el("li", {}, hataKutusu(hata, yenile)));
     }
   }
   $(form).addEventListener("change", async () => {
@@ -97,11 +94,15 @@ async function yollariYenile() {
   sonDurumlar = new Map(yollar.map((y) => [y.id, y.durum]));
   if (degisen.length || ilkYukleme) { // liste ve metinsel harita yalnızca gerçekten değişince yenilenir
     yolListesi();
-    MetinHarita.yenile(yollar);
+    MetinHarita.yollariYaz(yollar);
   }
   if (degisen.length && !ilkYukleme) {
-    duyur(degisen.map((y) => `${yolAdi(y)} yolu artık ${DURUM[y.durum].toLowerCase()}.`).join(" "));
+    duyur(degisen.length > 3 ? `${degisen.length} yolun durumu değişti.`
+      : degisen.map((y) => `${yolAdi(y)} yolu artık ${DURUM[y.durum].toLowerCase()}.`).join(" "));
   }
+  // Açık ayrıntılar her seferinde yenilenir: durum aynı kalsa da geçmişe yeni kayıt eklenmiş olabilir.
+  Detay.yenile();
+  MetinHarita.yenile();
   return yollar;
 }
 
@@ -125,8 +126,10 @@ async function baslat() {
 
 const sessizYenile = () => yollariYenile().catch(() => {}); // geçici hata: eldeki harita kalsın
 document.addEventListener("yol-degisti", sessizYenile);
-// Başka bir yetkilinin yaptığı değişiklik de haritaya yansısın.
-setInterval(() => { if (!document.hidden && yerlesimler.size) sessizYenile(); }, 15000);
+// Başka bir yetkilinin yaptığı değişiklik de ekrana yansısın: 15 saniyede bir ve sekmeye dönünce.
+const arkaPlanYenile = () => { if (!document.hidden && yerlesimler.size) sessizYenile(); };
+setInterval(arkaPlanYenile, 15000);
+document.addEventListener("visibilitychange", arkaPlanYenile);
 
 // Escape en üstteki katmanı kapatır: önce erişilebilirlik menüsü, sonra detay paneli.
 addEventListener("keydown", (olay) => {
