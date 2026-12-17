@@ -55,7 +55,7 @@ def kayitlar(sunucu):
 
 
 def panel_acildi(sayfa):
-    sayfa.locator("#detay dl").wait_for()
+    sayfa.locator("#detay dl").first.wait_for()
 
 
 def harita_durdu(sayfa):
@@ -184,6 +184,17 @@ def test_telefonda_listeden_secince_sayfa_yerinden_oynamaz(sayfa_ac):
     panel_acildi(sayfa)
     harita_durdu(sayfa)
     assert sayfa.evaluate("scrollY") == once
+
+
+@pytest.mark.parametrize("genislik, yukseklik", TELEFON)
+def test_telefonda_listeden_secilene_haritaya_kaydirinca_ulasilir(sayfa_ac, genislik, yukseklik):
+    """Panel açıkken haritaya dönülünce, en güneydeki yerleşim de panelin arkasında kalmaz."""
+    sayfa = sayfa_ac(genislik, yukseklik)
+    sayfa.evaluate("scrollTo(0, document.body.scrollHeight)")
+    sayfa.locator('[data-anahtar="yer:HIZ"]').dispatch_event("click")
+    panel_acildi(sayfa)
+    sayfa.evaluate("document.querySelector('#harita-alani').scrollIntoView()")
+    gorunmeli(sayfa, "Hizan")
 
 
 # ---------- haritanın kendi davranışı ----------

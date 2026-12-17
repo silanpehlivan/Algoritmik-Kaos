@@ -119,14 +119,14 @@ const Harita = (() => {
   let yakinlasiyor = false;
   harita.on("zoomstart", () => { yakinlasiyor = true; }).on("zoomend", () => { yakinlasiyor = false; });
 
-  // Haritanın o an gerçekten görünen dikey aralığı (harita kutusunun tepesine göre piksel).
+  const ustKenar = (secici) => $(secici).getBoundingClientRect().top;
+
+  // Haritanın üst kenarı ekranda `tepe` konumundayken görünen dikey aralığı (haritanın kendi pikselleriyle).
   // Altta renk göstergesi durur; telefonda detay paneli de haritanın üstüne açılır.
-  function gorunenAralik() {
-    const ustKenar = (secici) => $(secici).getBoundingClientRect().top;
-    const engeller = [innerHeight, ustKenar("#gosterge")];
-    if (Erisim.dar() && !$("#detay").hidden) engeller.push(ustKenar("#detay"));
-    const tepe = ustKenar("#harita");
-    return { ust: Math.max(0, -tepe), alt: Math.min(...engeller) - tepe };
+  function gorunenAralik(tepe) {
+    const engeller = [$("#gosterge").offsetTop, innerHeight - tepe];
+    if (Erisim.dar() && !$("#detay").hidden) engeller.push(ustKenar("#detay") - tepe);
+    return { ust: Math.max(0, -tepe), alt: Math.min(...engeller) };
   }
 
   function haritadanSec(tiklaninca, id) {
@@ -140,7 +140,7 @@ const Harita = (() => {
   function gorunurYap(...idler) {
     secilenler = idler.map(konum).filter(Boolean);
     if (haritadanSecildi && Erisim.dar()) { // telefonda panel haritaya az yer bırakır; harita ekranın tepesine alınır
-      const { ust, alt } = gorunenAralik();
+      const { ust, alt } = gorunenAralik(ustKenar("#harita"));
       if (alt - ust < 200) $("#harita-alani").scrollIntoView();
     }
     haritadanSecildi = false;
@@ -167,10 +167,9 @@ const Harita = (() => {
       return;
     }
     harita.invalidateSize({ animate: false }); // detay paneli açılınca harita daralır
-    let { ust, alt } = gorunenAralik();
-    if (alt - ust < 80) { // telefonda listeden seçildi: harita ekranın dışında, tamamı esas alınır
-      ust = 0;
-      alt = $("#gosterge").offsetTop;
+    let { ust, alt } = gorunenAralik(ustKenar("#harita"));
+    if (alt - ust < 80) { // telefonda listeden seçildi, harita ekranın dışında: tepeye kaydırılınca görünecek yer esas alınır
+      ({ ust, alt } = gorunenAralik(ustKenar("#harita") - ustKenar("#harita-alani")));
     }
     const boyut = harita.getSize();
     // Solda yakınlaştırma düğmeleri var (yazı büyüyünce onlar da büyür); geniş ekranda işaretin üstünde adı da yazar.
