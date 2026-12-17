@@ -3,6 +3,7 @@
 Hata biçimi her yerde aynı: {"hata": "<açıklama>"}
   404 -> olmayan yol / yerleşim
   400 -> geçersiz parametre veya gövde (ör. durum = "acikk")
+  403 -> canlı demoda veriyi değiştiren istek (app/demo.py)
 """
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,6 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
+from app import demo
 from app.db import connect, init_schema
 from app.erisim import rapor as erisim_raporu
 from app.hava import GecersizSaat, hava_listesi, saat_coz
@@ -29,6 +31,10 @@ Yon = Literal["asc", "desc"]
 SIRALAMA_SUTUNU = {"rakim": "rakim_m", "nufus": "nufus"}
 
 app = FastAPI(title="Kış Kalkanı API", version="0.1.0")
+# Canlı demo (app/demo.py): demo veritabanı her açılışta baştan kurulur, API salt okunur olur.
+DEMO = demo.demo_modu()
+if DEMO:
+    demo.acilista_kur()
 conn = connect()
 init_schema(conn)
 
@@ -51,6 +57,14 @@ async def gecersiz_istek(_: Request, exc: RequestValidationError):
         for e in exc.errors()
     ]
     return JSONResponse(status_code=400, content={"hata": "Geçersiz istek", "detay": alanlar})
+
+
+# Canlı demoda yalnızca okuma: veriyi değiştirebilecek her istek (PATCH, POST, ...) 403 döner.
+@app.middleware("http")
+async def canli_demo_salt_okunur(istek: Request, devam):
+    if DEMO and istek.method not in ("GET", "HEAD", "OPTIONS"):
+        return JSONResponse(status_code=403, content={"hata": demo.SALT_OKUNUR})
+    return await devam(istek)
 
 
 # Swagger (/docs) gerçek hata kodlarını göstersin: FastAPI belgeye 422 yazar ama API 400 döner;
