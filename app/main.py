@@ -48,6 +48,42 @@ async def gecersiz_istek(_: Request, exc: RequestValidationError):
     return JSONResponse(status_code=400, content={"hata": "Geçersiz istek", "detay": alanlar})
 
 
+# Swagger (/docs) gerçek hata kodlarını göstersin: FastAPI belgeye 422 yazar ama API 400 döner;
+# {id} içeren adreslerde 404 de belgelensin. Yalnızca belge değişir, API davranışı aynı kalır.
+_fastapi_openapi = app.openapi
+
+
+def openapi_belgesi():
+    if app.openapi_schema is None:
+        belge = _fastapi_openapi()
+        semalar = belge.setdefault("components", {}).setdefault("schemas", {})
+        semalar.pop("HTTPValidationError", None)
+        semalar.pop("ValidationError", None)
+        semalar["Hata"] = {
+            "type": "object", "required": ["hata"],
+            "properties": {"hata": {"type": "string"}, "detay": {"type": "array", "items": {"type": "object"}}},
+        }
+
+        def hata(aciklama):
+            return {"description": aciklama,
+                    "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Hata"}}}}
+
+        for adres, islemler in belge["paths"].items():
+            for islem in islemler.values():
+                cevaplar = islem["responses"]
+                cevaplar.pop("422", None)
+                if "requestBody" in islem:
+                    cevaplar["400"] = hata("Geçersiz gövde (ör. yeni_durum=acikk) ya da yol zaten bu durumda")
+                elif any(p["in"] == "query" for p in islem.get("parameters", [])):
+                    cevaplar["400"] = hata("Geçersiz parametre değeri (ör. durum=acikk, sirala=boy)")
+                if "{" in adres:
+                    cevaplar["404"] = hata("Kayıt bulunamadı")
+    return app.openapi_schema
+
+
+app.openapi = openapi_belgesi
+
+
 def yol_getir(yol_id: str) -> dict:
     row = conn.execute("SELECT * FROM yollar WHERE id = ?", (yol_id,)).fetchone()
     if row is None:
@@ -142,21 +178,27 @@ class DurumDegisikligi(BaseModel):
 
 @app.patch("/api/yollar/{yol_id}/durum")
 def yol_durumu_degistir(yol_id: str, istek: DurumDegisikligi):
-    """İster 1.5: durumu değiştirir ve kim / ne zaman / eski -> yeni / gerekçe olarak geçmişe yazar."""
-    yol = yol_getir(yol_id)  # yoksa 404; geçersiz yeni_durum zaten 400
-    eski = yol["durum"]
-    if eski == istek.yeni_durum:
-        raise HTTPException(400, f"Yol zaten '{eski}' durumunda: {yol_id}")
-    zaman = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    with conn:  # güncelleme ve geçmiş kaydı birlikte yazılır ya da hiçbiri yazılmaz
+    """İster 1.5: durumu değiştirir ve kim / ne zaman / eski -> yeni / gerekçe olarak geçmişe yazar.
+
+    Eski durumu okuma, aynı durum kontrolü, güncelleme ve geçmiş kaydı tek işlemdedir.
+    BEGIN IMMEDIATE yazma kilidini okumadan önce alır: aynı anda gelen ikinci istek
+    birincinin bitmesini bekler ve onun yazdığı durumu "eski" olarak görür.
+    """
+    with conn:  # hata yoksa commit; 404 / 400 / veritabanı hatasında rollback, hiçbir şey yazılmaz
+        conn.execute("BEGIN IMMEDIATE")
+        eski = yol_getir(yol_id)["durum"]  # yoksa 404; geçersiz yeni_durum zaten 400
+        if eski == istek.yeni_durum:
+            raise HTTPException(400, f"Yol zaten '{eski}' durumunda: {yol_id}")
+        zaman = datetime.now(timezone.utc).isoformat(timespec="seconds")  # kilit içinde: sıra bozulmaz
         conn.execute("UPDATE yollar SET durum = ? WHERE id = ?", (istek.yeni_durum, yol_id))
         cur = conn.execute(
             "INSERT INTO yol_durum_gecmisi (yol_id, degistiren, zaman, eski_durum, yeni_durum, gerekce)"
             " VALUES (?, ?, ?, ?, ?, ?)",
             (yol_id, istek.degistiren, zaman, eski, istek.yeni_durum, istek.gerekce),
         )
-    kayit = conn.execute("SELECT * FROM yol_durum_gecmisi WHERE id = ?", (cur.lastrowid,)).fetchone()
-    return {"yol": yol_getir(yol_id), "degisiklik": dict(kayit)}
+        kayit = conn.execute("SELECT * FROM yol_durum_gecmisi WHERE id = ?", (cur.lastrowid,)).fetchone()
+        yol = yol_getir(yol_id)
+    return {"yol": yol, "degisiklik": dict(kayit)}
 
 
 @app.get("/api/yollar/{yol_id}/gecmis")
