@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.db import connect, init_schema
 from app.erisim import rapor as erisim_raporu
+from app.hava import hava_listesi
 from app.kapatma import BilinmeyenYol, kapatmalari_uygula
 
 Durum = Literal["acik", "riskli", "kapali"]
@@ -234,6 +235,21 @@ def kapatma_listesi_aktar(liste: KapatmaListesi):
 def hastaneye_ulasamayan_koyler():
     """S1: kapalı yol geçilemez, riskli yol geçilebilir; hastaneye ulaşımı kalmayan köyler ve toplam nüfus."""
     return erisim_raporu(conn)
+
+
+# ---------- Modül 2: hava ----------
+
+@app.get("/hava")
+@app.get("/api/hava")
+def hava_verisi(ilce: str | None = None, saat: str | None = None):
+    """İster 2.1: senaryo günü hava verisi. Örn. ?ilce=Hizan&saat=05 (saat 5, 05 ya da 05:00).
+
+    İki filtre de isteğe bağlı; verilmezse 7 ilçe × 24 saatin tamamı döner.
+    """
+    try:
+        return hava_listesi(ilce, saat)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 # ---------- Ön yüz ----------
