@@ -42,8 +42,11 @@ class CekirdekIstemcisi:
         params = {"saat": str(saat)} | ({"ilce": ilce} if ilce else {})
         try:
             kayitlar = self._cagir("hava", "GET", self.ayarlar.hava_url, params=params)
-        except (CekirdekErisilemiyor, CekirdekHatasi) as e:
-            raise HavaAlinamadi(f"Hava verisi alınamadı: {e}") from e
+        except CekirdekErisilemiyor as e:
+            raise HavaAlinamadi(f"Hava verisi alınamadı: hava kaynağına ulaşılamadı "
+                                f"({type(e.__cause__).__name__})") from e
+        except CekirdekHatasi as e:
+            raise HavaAlinamadi(f"Hava verisi alınamadı: hava kaynağı {e.cekirdek_kodu} döndü") from e
         if not isinstance(kayitlar, list) or not kayitlar:
             self.gunluk.adim("hava_bos", saat=str(saat))
             raise HavaAlinamadi("Hava verisi alınamadı: kaynak boş cevap döndü")
