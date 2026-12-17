@@ -42,7 +42,8 @@ small { display: block; color: var(--soluk); font-size: 13px; }
 .rozet { flex: none; padding: 2px 9px; border-radius: 4px; color: var(--beyaz); font-size: 13px; font-weight: 600; }
 .rozet.acik { background: #1b7a43; } .rozet.riskli { background: #a85500; } .rozet.kapali { background: #bf2525; }
 
-#harita-alani { position: relative; min-height: 0; }
+#harita-alani { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#gorsel-harita { position: relative; flex: 1; min-height: 0; }
 #harita { position: absolute; inset: 0; background: #d5e6f3; }
 .leaflet-tile-pane { filter: saturate(.35) opacity(.75); }
 .isaret { border: 2px solid var(--lacivert); background: var(--beyaz); }
@@ -58,6 +59,18 @@ small { display: block; color: var(--soluk); font-size: 13px; }
 #gosterge .isaret { width: 13px; height: 13px; } #gosterge .merkez { width: 18px; height: 18px; border-width: 1px; }
 #altlik-uyari { position: absolute; top: 12px; left: 56px; z-index: 500; margin: 0; padding: 6px 12px; max-width: 300px; border-radius: 6px; background: var(--beyaz); border: 1px solid var(--buz-koyu); font-size: 13px; }
 
+#saat-secici { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 5px 14px; background: var(--beyaz); border-bottom: 1px solid var(--buz-koyu); }
+#saat-secici label { font-size: 15px; color: var(--lacivert); }
+#saat { width: auto; margin: 0; font-weight: 600; }
+#saat-secici [data-adim] { width: 38px; height: 38px; border: 1px solid #8fa9c2; border-radius: 5px; background: none; font-size: 22px; line-height: 1; }
+#saat-secici [data-adim]:disabled { opacity: .4; cursor: default; }
+#saat-uyari { flex-basis: 100%; }
+#saat-uyari:empty { display: none; }
+#saat-uyari .mesaj { padding: 4px 0; }
+/* Yeni saatin verisi 0,4 saniyede gelmezse ekrandaki eski saatin yolları soluklaşır. */
+#harita .leaflet-overlay-pane { transition: opacity .2s; }
+#harita[aria-busy=true] .leaflet-overlay-pane { opacity: .35; transition-delay: .4s; }
+
 #detay { position: absolute; top: 12px; right: 12px; z-index: 1100; width: 340px; max-height: calc(100% - 24px); overflow-y: auto;
   padding: 16px; border: 1px solid var(--buz-koyu); border-radius: 8px; background: var(--beyaz); box-shadow: 0 6px 24px #10294a38; }
 #detay h2 { margin: 0 36px 6px 0; font-size: 19px; }
@@ -69,12 +82,18 @@ small { display: block; color: var(--soluk); font-size: 13px; }
 .kapat { position: absolute; top: 8px; right: 8px; width: 38px; height: 38px; border: 0; background: none; font-size: 24px; line-height: 1; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 10px 0 0; }
 dt { color: var(--soluk); } dd { margin: 0; }
+.risk table { width: 100%; margin-top: 10px; border-collapse: collapse; }
+.risk th, .risk td { padding: 5px 0; border-top: 1px solid var(--buz-koyu); text-align: left; font-weight: 400; }
+.risk :is(th, td):last-child { text-align: right; }
+.risk thead th { border: 0; color: var(--soluk); font-size: 13px; }
+.risk tfoot :is(th, td) { font-weight: 600; }
 .birincil { padding: 9px; border: 0; border-radius: 5px; background: var(--mavi); color: var(--beyaz); font-weight: 600; }
 .birincil:disabled { opacity: .6; }
 
 @media (max-width: 800px) {
   main { display: flex; flex-direction: column; }
-  #harita-alani { order: -1; flex: 0 0 52%; }
+  #ozet { order: 1; flex-basis: 100%; }
+  #harita-alani { order: -1; flex: 0 0 58%; }
   #listeler { flex: 1; border: 0; }
   #gosterge { gap: 2px 10px; bottom: 20px; left: 6px; max-width: calc(100% - 12px); padding: 5px 8px; font-size: 12px; }
   /* Telefonda panel, haritanın altından açılır; seçilen nokta görünür kalır. */
