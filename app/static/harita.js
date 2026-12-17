@@ -86,6 +86,7 @@ const Harita = (() => {
     }
   }
 
-  addEventListener("resize", () => harita.invalidateSize());
+  // Pencere ya da üstteki saat uyarısı haritanın boyutunu değiştirince harita aynı yere bakmayı sürdürür.
+  new ResizeObserver(() => harita.invalidateSize()).observe($("#harita"));
   return { yerlesimleriCiz, yollariCiz, gorunurYap };
 })();

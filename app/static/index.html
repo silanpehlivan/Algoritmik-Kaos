@@ -54,21 +54,31 @@
     </section>
 
     <section id="harita-alani" aria-label="Harita">
-      <div id="harita"></div>
-      <p id="altlik-uyari" role="status" hidden>Harita altlığı yüklenemedi. Yerleşimler ve yollar kullanılabilir.</p>
-      <div id="gosterge">
-        <span><i class="cizgi acik"></i>Açık</span>
-        <span><i class="cizgi riskli"></i>Riskli</span>
-        <span><i class="cizgi kapali"></i>Kapalı</span>
-        <span><i class="isaret merkez hastane"></i>Merkez, hastane var</span>
-        <span><i class="isaret koy"></i>Köy</span>
+      <div id="saat-secici" role="group" aria-label="Haritanın saati">
+        <label for="saat">15 Ocak 2027, saat</label>
+        <button type="button" data-adim="-1" aria-label="Önceki saat">‹</button>
+        <select id="saat" autocomplete="off"></select>
+        <button type="button" data-adim="1" aria-label="Sonraki saat">›</button>
+        <div id="saat-uyari"></div>
       </div>
-      <aside id="detay" aria-label="Detay" hidden></aside>
+      <div id="gorsel-harita">
+        <div id="harita"></div>
+        <p id="altlik-uyari" role="status" hidden>Harita altlığı yüklenemedi. Yerleşimler ve yollar kullanılabilir.</p>
+        <div id="gosterge">
+          <span><i class="cizgi acik"></i>Açık</span>
+          <span><i class="cizgi riskli"></i>Riskli</span>
+          <span><i class="cizgi kapali"></i>Kapalı</span>
+          <span><i class="isaret merkez hastane"></i>Merkez, hastane var</span>
+          <span><i class="isaret koy"></i>Köy</span>
+        </div>
+        <aside id="detay" aria-label="Detay" hidden></aside>
+      </div>
     </section>
   </main>
 
   <script src="/static/vendor/leaflet/leaflet.js"></script>
   <script src="/static/ortak.js"></script>
+  <script src="/static/saat.js"></script>
   <script src="/static/harita.js"></script>
   <script src="/static/detay.js"></script>
   <script src="/static/uygulama.js"></script>
