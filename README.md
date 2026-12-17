@@ -36,6 +36,8 @@ python -m pytest -q
 
 Testler geçici bir veritabanı kullanır, `kis_kalkani.db`'ye dokunmaz. `tests/test_eszamanlilik.py` aynı anda gelen okuma ve yazmaları, `tests/test_durum_atomik.py` aynı yolun aynı anda değiştirilmesini sınar.
 
+CI (2.7): `.github/workflows/testler.yml` her push'ta ve her Pull Request'te testleri GitHub Actions üzerinde Python 3.10 ve 3.13 ile çalıştırır. Sonuçlar repodaki Actions sekmesinde görünür.
+
 ## API
 
 Hatalar her zaman `{"hata": "..."}` biçimindedir.
@@ -103,3 +105,71 @@ python -m app.kapatma        # yolları kapatır, her biri için geçmişe AKOM 
 - Kural: kapalı yol geçilemez, riskli yol geçilebilir, tüm ilçe merkezlerinde hastane var; hava verisi kullanılmaz.
 - Komut iki kez çalışsa da geçmiş çoğalmaz; listede bilinmeyen yol varsa hiçbir yol değişmez.
 - Sonuç: K03 Çatakbaşı, K04 Yaylakonak, K05 Dereboyu, K08 Sarıçiçek hastaneye ulaşamıyor; toplam nüfus **915**.
+
+## Modül 2: Risk motoru ve rota
+
+Senaryo günü 15 Ocak 2027. Hava verisi `data/hava.json` dosyasında: 7 ilçe × 24 saat için `kar_cm`, `ruzgar_kmh`, `sicaklik_c`.
+
+### Haritada saat seçici (2.4)
+
+Haritanın üstündeki saat seçici 00:00–23:00 arasındaki 24 saati sunar; sayfa 07:00 ile açılır. Saat listeden ya da ‹ › düğmeleriyle değişir, klavyeyle ve telefonda da kullanılır.
+
+Saat seçilince ön yüz `GET /api/risk?saat=HH` ister. Harita çizgileri, ipuçları, üstteki açık / riskli / kapalı sayıları, yol listesi ve açık detay paneli bu tek yanıttan güncellenir; sayfa yenilenmez, haritanın yeri ve yakınlığı değişmez.
+
+- **Renkler** yanıttaki nihai `durum` alanından gelir: elle kapatılan yol hiçbir saatte açık görünmez, elle riskli yol en az riskli görünür. Yol listesinin Durum süzgeci de seçili saatin nihai durumuna bakar.
+- **Yol detayındaki "Risk analizi"** nihai, hesaplanan ve manuel durumu ayrı ayrı, skoru etken puanları ve hava değerleriyle yazar. Formdaki değişiklik yalnızca manuel durumu etkiler, hesaplanan durum veritabanına yazılmaz.
+- **Veri alınamazsa** harita son başarılı saatte kalır, hangi saatin gösterildiği yazılır ve "Tekrar dene" düğmesi çıkar. Hızlı saat değişikliklerinde geç gelen eski yanıt yok sayılır. 15 saniyelik yenileme seçili saati korur.
+- **Başka ekranlar** (ör. rota) aynı saati `Saat.secili()` ile okuyabilir; saat değişince `document` üzerinde `saat-degisti` olayı yayılır.
+
+Arayüz testleri gerçek bir tarayıcı ve geçici bir veritabanı kullanır. Playwright kurulu değilse (CI'da olduğu gibi) atlanır:
+
+```bash
+pip install -r requirements-arayuz-test.txt
+python -m playwright install chromium
+python -m pytest -q tests/arayuz
+```
+
+### Hava verisi (2.1)
+
+| Metot | Adres | Açıklama |
+|---|---|---|
+| GET | `/hava?ilce=Hizan&saat=05` | İlçe ve saat filtreleri isteğe bağlı; saat `5`, `05` ya da `05:00` yazılabilir. Aynı uç nokta `/api/hava` adresinde de var. |
+
+Bilinmeyen ilçe ya da geçersiz saat (`24`, `5:30`) 400 döner. Gece 23:00 ve 01:00 gibi saatler aynı günün kayıtlarından okunur.
+
+### Risk motoru (2.2)
+
+Her yolun riski, yolun `hava_bolgesi` ilçesinin o saatteki havasıyla hesaplanır (`app/risk.py`). Puanlar toplanır:
+
+| Etken | Koşul | Puan |
+|---|---|---|
+| Yol tipi | asfalt / stabilize / toprak | 0 / 1 / 2 |
+| Kar | 10–29 / 30–49 / 50 cm ve üzeri | +1 / +2 / +3 |
+| Rüzgâr | 40–59 / 60 km/s ve üzeri | +1 / +2 |
+| Rakım | yolun en yüksek noktası 1800 m ve üzeri | +1 |
+| Buzlanma | sıcaklık −10 °C ve altı | +1 |
+
+Skor 0–2 açık, 3–4 riskli, 5 ve üzeri kapalı. Manuel durum `yollar.durum` sütunundan gelir: elle kapalı yapılan yol hava ne olursa olsun kapalı, elle riskli işaretlenen yol en az riskli sayılır.
+
+| Metot | Adres | Açıklama |
+|---|---|---|
+| GET | `/api/risk?saat=07` | Tüm yollar: skor, etken dökümü, hava, hesaplanan durum, manuel durum ve son `durum`. `&durum=riskli` ile süzülebilir. |
+| GET | `/api/risk/{yol_id}?saat=07` | Tek yol. Olmayan yol 404, geçersiz saat 400. |
+
+Rota (2.3) için `app.risk.yol_durumlari(conn, saat)` her yolun o saatteki son durumunu `{yol_id: durum}` olarak verir.
+
+`data/ornek_testler.json` içindeki 5 yol sonucu `tests/test_risk.py` ile doğrulanıyor (Y01 07:00 açık 2, Y09 12:00 riskli 3, Y14 07:00 riskli 3, Y26 01:00 riskli 4, Y29 03:00 kapalı 6). Örnekler `yollar.json`'daki ilk durumlara göre hesaplanır. S1 kapatma listesi içe aktarılmış bir veritabanında Y14 elle kapatıldığı için kapalı görünür.
+
+### Rota (2.3)
+
+Bir yerleşimden en yakın hastaneye rota (`app/rota.py`). Yolların o saatteki durumu risk motorundan gelir.
+
+- Standart araç yalnızca açık yolları, 4x4 (ambulans) açık ve riskli yolları kullanır. Kapalı yol hiçbir araca açık değildir.
+- Maliyet yol uzunluklarının toplamıdır; riskli yolda uzunluk ×1,5 sayılır.
+- En yakın hastane, maliyeti en düşük olandır (Dijkstra). Hiçbir hastaneye yol yoksa `sonuc` = `ULAŞILAMAZ`.
+
+| Metot | Adres | Açıklama |
+|---|---|---|
+| GET | `/api/rota?kaynak=K06&arac=4x4&saat=07` | `sonuc` (`ULAŞILDI` / `ULAŞILAMAZ`), `hedef`, `maliyet`, `yollar` (sırayla yol id'leri) ve `adimlar` (her yolun yönü, durumu, maliyeti). `arac` = `standart` (varsayılan) / `4x4`. Olmayan yerleşim 404; geçersiz saat ya da araç 400. `ULAŞILAMAZ` bir hata değil, cevaptır: 200 döner. |
+
+`data/ornek_testler.json` içindeki 2 rota sorgusu `tests/test_rota.py` ile doğrulanıyor (K06 4x4 07:00 → MUT, 17, Y18 + Y17; K09 standart 07:00 → TAT, 9, Y21). Aynı dosyada küçük, elle kurulmuş bir harita üzerinde rota birim testleri var (2.5).

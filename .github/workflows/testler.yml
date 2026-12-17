@@ -1,0 +1,25 @@
+name: Testler
+
+# İster 2.7: her push'ta ve her Pull Request'te testler otomatik çalışır.
+on:
+  push:
+  pull_request:
+
+jobs:
+  pytest:
+    name: pytest (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.13"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - name: Bağımlılıkları kur
+        run: pip install -r requirements.txt
+      - name: Testleri çalıştır
+        run: python -m pytest -q

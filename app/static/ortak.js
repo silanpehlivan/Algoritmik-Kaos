@@ -6,6 +6,10 @@ const TIP = { asfalt: "Asfalt", stabilize: "Stabilize", toprak: "Toprak" };
 // id -> yerleşim. Yollarda yalnızca id var; ad ve koordinat buradan bulunur.
 const yerlesimler = new Map();
 
+// id -> yolun haritada gösterilen saatteki risk kaydı (/api/risk). durum: o saatteki nihai durum.
+// manuel_durum: veritabanında elle verilmiş durum. Ekranda ikisi hep ayrı adla gösterilir.
+const riskler = new Map();
+
 const $ = (secici) => document.querySelector(secici);
 const sayi = (n) => Number(n).toLocaleString("tr-TR");
 const yerAdi = (id) => yerlesimler.get(id)?.ad ?? id;
@@ -29,6 +33,9 @@ async function api(adres, secenekler) {
   if (!yanit.ok) throw new Error(veri?.hata ?? `Sunucu hatası (${yanit.status})`);
   return veri;
 }
+
+const bilgiler = (ciftler) => el("dl", {}, ...ciftler.flatMap(([ad, deger]) =>
+  [el("dt", { textContent: ad }), el("dd", { textContent: deger })]));
 
 const rozet = (durum) => el("span", { className: "rozet " + durum, textContent: DURUM[durum] });
 
