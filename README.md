@@ -26,12 +26,15 @@ uvicorn app.main:app --reload    # http://localhost:8000
 
 Yarışma verisi `data/yerlesimler.json` (7 ilçe merkezi, 16 köy) ve `data/yollar.json` (30 yol) içe aktarılır. Bu dosyalar yoksa `data/ornek/` altındaki örnek veri kullanılır. Başka bir klasör için: `python -m app.seed --veri <klasör>`.
 
+Harita altlığı (OpenStreetMap) internetten gelir. Gelmezse uyarı çıkar, yerleşimler ve yollar yine çizilir.
+
 `python -m app.seed` her çalıştığında veritabanını JSON'dan baştan kurar; elle yapılan durum değişiklikleri ve geçmiş silinir.
 
 ## Erişilebilirlik
 
 - **Erişilebilir Harita:** haritadaki bütün bilgiler metin ve düğme olarak; arama, ilçe ve hastane süzgeci.
-- **Sesli okuma:** tarayıcının yerleşik Türkçe sesi; yalnızca düğmeye basınca başlar, duraklatılıp durdurulabilir.
+- **Sesli okuma:** tarayıcının yerleşik Türkçe sesi; yalnızca düğmeye basınca başlar, duraklatılıp durdurulabilir. Cihazda Türkçe ses yoksa uyarı çıkar (Windows'ta Konuşma ayarları > Sesleri yönet > Ses ekle).
+- **Canlı güncelleme:** ekranlar 15 saniyede bir ve sekmeye dönünce yenilenir. Açık panel güncellenirken klavye odağı, yazılmakta olan form ve süren sesli okuma korunur; okunan bilgi değiştiyse kullanıcıya bildirilir.
 - **Erişilebilirlik menüsü:** yüksek kontrast, %200'e kadar yazı boyutu, klavye yardımı. Tercihler yalnızca tarayıcıda saklanır.
 - WCAG 2.2 AA hedeflenir; uyumluluk belgesi değildir. Rota rehberi yalnızca altyapıdır, rota hesaplamaz.
 
@@ -39,6 +42,14 @@ Yarışma verisi `data/yerlesimler.json` (7 ilçe merkezi, 16 köy) ve `data/yol
 
 ```bash
 python -m pytest -q
+```
+
+Arayüz testleri (`tests/arayuz`) gerçek bir tarayıcıda çalışır ve ek paket ister; kurulu değilse atlanır:
+
+```bash
+pip install -r requirements-arayuz-test.txt
+python -m playwright install chromium    # bilgisayarda Chrome ya da Edge varsa gerekmez
+python -m pytest tests/arayuz -q
 ```
 
 Testler geçici bir veritabanı kullanır, `kis_kalkani.db`'ye dokunmaz. `tests/test_eszamanlilik.py` aynı anda gelen okuma ve yazmaları, `tests/test_durum_atomik.py` aynı yolun aynı anda değiştirilmesini sınar.
@@ -81,6 +92,7 @@ app/
 data/           yarışma verisi (yerlesimler.json, yollar.json)
 data/ornek/     örnek veri (yarışma verisi yoksa kullanılır)
 tests/          API testleri
+tests/arayuz/   tarayıcı testleri (harita, erişilebilirlik, ses, canlı güncelleme)
 ```
 
 ## Veri notları
