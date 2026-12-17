@@ -18,6 +18,7 @@ from app.db import connect, init_schema
 from app.erisim import rapor as erisim_raporu
 from app.hava import GecersizSaat, hava_listesi, saat_coz
 from app.risk import tum_yollarin_riski, yol_riski
+from app.rota import rota as rota_bul
 from app.kapatma import BilinmeyenYol, kapatmalari_uygula
 
 Durum = Literal["acik", "riskli", "kapali"]
@@ -274,6 +275,23 @@ def yol_risk_detayi(yol_id: str, saat: str):
     yol = yol_getir(yol_id)
     try:
         return yol_riski(yol, saat_coz(saat))
+    except GecersizSaat as e:
+        raise HTTPException(400, str(e))
+
+
+# ---------- Modül 2: rota ----------
+
+@app.get("/api/rota")
+def en_yakin_hastaneye_rota(kaynak: str, saat: str, arac: Literal["standart", "4x4"] = "standart"):
+    """İster 2.3: kaynak yerleşim + araç tipi + saat -> en yakın hastane, maliyet, yol listesi.
+
+    Standart araç yalnızca açık, 4x4 açık ve riskli yolları kullanır; riskli yolda uzunluk ×1,5.
+    Hiçbir hastaneye yol yoksa `sonuc` = "ULAŞILAMAZ" (200 döner; bu bir hata değil, cevaptır).
+    Olmayan yerleşim 404, geçersiz saat veya araç 400.
+    """
+    yerlesim_getir(kaynak)
+    try:
+        return rota_bul(conn, kaynak, arac, saat)
     except GecersizSaat as e:
         raise HTTPException(400, str(e))
 

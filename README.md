@@ -140,3 +140,17 @@ Skor 0–2 açık, 3–4 riskli, 5 ve üzeri kapalı. Manuel durum `yollar.durum
 Rota (2.3) için `app.risk.yol_durumlari(conn, saat)` her yolun o saatteki son durumunu `{yol_id: durum}` olarak verir.
 
 `data/ornek_testler.json` içindeki 5 yol sonucu `tests/test_risk.py` ile doğrulanıyor (Y01 07:00 açık 2, Y09 12:00 riskli 3, Y14 07:00 riskli 3, Y26 01:00 riskli 4, Y29 03:00 kapalı 6). Örnekler `yollar.json`'daki ilk durumlara göre hesaplanır. S1 kapatma listesi içe aktarılmış bir veritabanında Y14 elle kapatıldığı için kapalı görünür.
+
+### Rota (2.3)
+
+Bir yerleşimden en yakın hastaneye rota (`app/rota.py`). Yolların o saatteki durumu risk motorundan gelir.
+
+- Standart araç yalnızca açık yolları, 4x4 (ambulans) açık ve riskli yolları kullanır. Kapalı yol hiçbir araca açık değildir.
+- Maliyet yol uzunluklarının toplamıdır; riskli yolda uzunluk ×1,5 sayılır.
+- En yakın hastane, maliyeti en düşük olandır (Dijkstra). Hiçbir hastaneye yol yoksa `sonuc` = `ULAŞILAMAZ`.
+
+| Metot | Adres | Açıklama |
+|---|---|---|
+| GET | `/api/rota?kaynak=K06&arac=4x4&saat=07` | `sonuc` (`ULAŞILDI` / `ULAŞILAMAZ`), `hedef`, `maliyet`, `yollar` (sırayla yol id'leri) ve `adimlar` (her yolun yönü, durumu, maliyeti). `arac` = `standart` (varsayılan) / `4x4`. Olmayan yerleşim 404; geçersiz saat ya da araç 400. `ULAŞILAMAZ` bir hata değil, cevaptır: 200 döner. |
+
+`data/ornek_testler.json` içindeki 2 rota sorgusu `tests/test_rota.py` ile doğrulanıyor (K06 4x4 07:00 → MUT, 17, Y18 + Y17; K09 standart 07:00 → TAT, 9, Y21). Aynı dosyada küçük, elle kurulmuş bir harita üzerinde rota birim testleri var (2.5).
