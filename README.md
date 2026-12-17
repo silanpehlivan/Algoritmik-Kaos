@@ -19,7 +19,7 @@ python -m app.seed               # JSON verisini kis_kalkani.db'ye aktarır
 uvicorn app.main:app --reload    # http://localhost:8000
 ```
 
-- Ön yüz: http://localhost:8000
+- Ön yüz: http://localhost:8000 (harita, yerleşim ve yol listeleri, durum değiştirme, geçmiş)
 - API belgesi (Swagger): http://localhost:8000/docs
 
 Gerçek veri dosyaları `data/yerlesimler.json` ve `data/yollar.json` olarak konursa içe aktarma onları kullanır. Yoksa `data/ornek/` altındaki örnek veri kullanılır (aynı alanlar, uydurma köyler ve yollar).
@@ -42,6 +42,10 @@ Hatalar her zaman `{"hata": "..."}` biçimindedir.
 | GET | `/api/yollar/{id}` | Tek yol | 404 |
 | PATCH | `/api/yollar/{id}/durum` | Durum değiştir, gövde: `{"yeni_durum", "degistiren", "gerekce"}` (1.5) | 404, 400 |
 | GET | `/api/yollar/{id}/gecmis` | Durum değişikliği geçmişi (1.5) | 404 |
+| GET | `/api/gecmis?limit=50` | Tüm yolların son değişiklikleri | 400 |
+| GET | `/api/ilceler` | İlçe adları (filtre seçenekleri için) | |
+
+`PATCH` isteği aynı duruma geçişi (ör. `acik` → `acik`) ve boş `degistiren` / `gerekce` alanlarını 400 ile reddeder.
 
 Geçerli değerler: `durum` = `acik` / `riskli` / `kapali`, `tip` = `asfalt` / `stabilize` / `toprak`.
 
@@ -60,7 +64,7 @@ app/
   db.py         şema ve bağlantı
   seed.py       JSON -> SQLite içe aktarma
   main.py       REST API ve hata kodları
-  static/       ön yüz (harita)
+  static/       ön yüz: Leaflet haritası, listeler, durum formu (Leaflet yerelde, CDN gerekmez)
 data/ornek/     örnek veri
 tests/          API testleri
 ```

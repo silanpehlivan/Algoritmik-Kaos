@@ -4,10 +4,91 @@
   <meta charset="utf-8">
   <title>Kış Kalkanı</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- TODO(Barisik-Merve, #4 / İster 1.4): Leaflet haritası, yollar duruma göre renkli -->
+  <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <h1>Kış Kalkanı</h1>
-  <p>Ön yüz yapım aşamasında. API belgesi: <a href="/docs">/docs</a></p>
+  <header>
+    <h1>Kış Kalkanı <small>Bitlis yol durumu</small></h1>
+    <div class="lejant">
+      <span><i class="renk acik"></i>Açık</span>
+      <span><i class="renk riskli"></i>Riskli</span>
+      <span><i class="renk kapali"></i>Kapalı</span>
+      <span><i class="nokta merkez"></i>İlçe merkezi (hastane)</span>
+      <span><i class="nokta koy"></i>Köy</span>
+    </div>
+  </header>
+
+  <main>
+    <aside>
+      <nav class="sekmeler">
+        <button data-sekme="yerlesimler" class="aktif">Yerleşimler</button>
+        <button data-sekme="yollar">Yollar</button>
+        <button data-sekme="gecmis">Geçmiş</button>
+      </nav>
+
+      <!-- 1.2 Yerleşim listesi -->
+      <section id="sekme-yerlesimler" class="sekme aktif">
+        <div class="filtreler">
+          <label>İlçe <select id="f-ilce"><option value="">Tümü</option></select></label>
+          <label>Sırala
+            <select id="f-sirala">
+              <option value="">Varsayılan</option>
+              <option value="rakim">Rakım</option>
+              <option value="nufus">Nüfus</option>
+              <option value="ad">Ad</option>
+            </select>
+          </label>
+          <label>Yön
+            <select id="f-yon"><option value="asc">Artan</option><option value="desc">Azalan</option></select>
+          </label>
+        </div>
+        <table>
+          <thead><tr><th>Ad</th><th>İlçe</th><th>Rakım</th><th>Nüfus</th></tr></thead>
+          <tbody id="yerlesim-tablo"></tbody>
+        </table>
+      </section>
+
+      <!-- 1.3 Yol listesi -->
+      <section id="sekme-yollar" class="sekme">
+        <div class="filtreler">
+          <label>Durum
+            <select id="f-durum">
+              <option value="">Tümü</option><option value="acik">Açık</option>
+              <option value="riskli">Riskli</option><option value="kapali">Kapalı</option>
+            </select>
+          </label>
+          <label>Tip
+            <select id="f-tip">
+              <option value="">Tümü</option><option value="asfalt">Asfalt</option>
+              <option value="stabilize">Stabilize</option><option value="toprak">Toprak</option>
+            </select>
+          </label>
+          <label>Hava bölgesi <select id="f-hava"><option value="">Tümü</option></select></label>
+        </div>
+        <table>
+          <thead><tr><th>Yol</th><th>Güzergah</th><th>km</th><th>Tip</th><th>Durum</th></tr></thead>
+          <tbody id="yol-tablo"></tbody>
+        </table>
+      </section>
+
+      <!-- 1.5 Tüm değişiklik geçmişi -->
+      <section id="sekme-gecmis" class="sekme">
+        <table>
+          <thead><tr><th>Zaman</th><th>Yol</th><th>Değişiklik</th><th>Kim</th><th>Gerekçe</th></tr></thead>
+          <tbody id="gecmis-tablo"></tbody>
+        </table>
+      </section>
+
+      <!-- 1.5 / 1.6 Detay paneli -->
+      <section id="detay" hidden></section>
+    </aside>
+
+    <!-- 1.4 Harita -->
+    <div id="harita"></div>
+  </main>
+
+  <script src="/static/vendor/leaflet/leaflet.js"></script>
+  <script src="/static/app.js"></script>
 </body>
 </html>
