@@ -18,7 +18,7 @@ const Erisim = (() => {
   // geniş ekran da "dar" sayılır.
   const dar = () => {
     const olcek = tercih.yazi / 100;
-    return innerWidth / olcek <= 900 || innerHeight / olcek <= 480;
+    return innerWidth / olcek <= 1000 || innerHeight / olcek <= 480;
   };
   const duzen = () => kok.classList.toggle("dar", dar());
 

@@ -117,6 +117,7 @@ async function yollariYenile() {
       yolListesi();
       MetinHarita.yollariYaz(yollar);
     }
+    Rota.yenile(elleDegisti && !ilkYukleme);
     if (!ilkYukleme && saatDegisti) {
       duyur(`Saat ${saat}:00. ${Object.keys(DURUM).map((d) => `${durumSay(yollar, d)} ${DURUM[d].toLowerCase()}`).join(", ")} yol.`);
     } else if (!ilkYukleme && degisen.length) {
@@ -145,6 +146,7 @@ async function baslat() {
     secenekleriYaz("#yerlesim-filtre [name=ilce]", liste.map((y) => y.ilce));
     secenekleriYaz("#metin-filtre [name=ilce]", liste.map((y) => y.ilce));
     MetinHarita.ara();
+    Rota.yerlesimleriYaz();
     yerlesimListesi();
     await yollariYenile();
   } catch (hata) {

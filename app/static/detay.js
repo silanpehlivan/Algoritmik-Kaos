@@ -117,6 +117,8 @@ const Detay = (() => {
           ...(y.nufus == null ? [] : [["Nüfus", sayi(y.nufus)]]),
           ["Hastane", y.hastane ? "Var" : "Yok"],
         ]),
+        el("div", { className: "rota-islem" },
+          el("button", { type: "button", className: "ikincil", textContent: "En yakın hastaneye rota", onclick: () => Rota.buradan(y.id) })),
         havaBolumu(y.ilce, y.hava),
         ...bolum(`Bağlı yollar (${y.bagli_yollar.length}), saat ${Saat.gosterilen()}:00`, y.bagli_yollar.map((r) => listeSatiri(
           `${r.komsu_ad} yolu`, `${sayi(r.uzunluk_km)} km, ${TIP[r.tip]}`, () => ac("yol", r.id), rozet(r.durum), "detay-yol:" + r.id)),

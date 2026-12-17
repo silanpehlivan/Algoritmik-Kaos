@@ -37,7 +37,7 @@ h1 { margin: 0; font-size: 1.35rem; line-height: 1.2; }
 #ozet strong { font-size: 1.2rem; }
 #ozet .rozet { padding: 0 .4rem; }
 #ozet .mesaj.hata { padding: 0; color: #ffc9c9; }
-.ust-islem { display: flex; align-items: center; gap: 1rem; }
+.ust-islem { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
 .ust-islem a { color: #fff; }
 #erisim-dugme { padding: .5rem .9rem; border: 1px solid #fff; border-radius: 6px; background: #fff; color: #10294a; font-weight: 600; }
 #erisim-menu { position: absolute; top: 3.9rem; right: .75rem; z-index: 1500; width: 22rem; max-width: calc(100vw - 1.5rem); max-height: calc(100dvh - 5rem); overflow-y: auto;
@@ -55,8 +55,8 @@ main { flex: 1; min-height: 0; display: grid; grid-template-columns: 23rem minma
 #listeler { display: flex; flex-direction: column; min-height: 0; background: var(--yuzey); border-right: 1px solid var(--buz-koyu); }
 #listeler > [id] { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 #listeler .liste { overflow-y: auto; }
-.sekmeler { display: flex; background: var(--yuzey); border-bottom: 1px solid var(--buz-koyu); }
-.sekmeler button { flex: 1; padding: .7rem; border: 0; border-bottom: 4px solid transparent; background: none; color: var(--soluk); }
+.sekmeler { display: flex; flex-wrap: wrap; background: var(--yuzey); border-bottom: 1px solid var(--buz-koyu); }
+.sekmeler button { flex: 1 1 auto; padding: .7rem .4rem; border: 0; border-bottom: 4px solid transparent; background: none; color: var(--soluk); }
 .sekmeler button[aria-pressed=true] { border-color: var(--mavi); color: var(--yazi); font-weight: 600; }
 #harita-alani .sekmeler button { flex: none; padding-inline: 1.2rem; }
 
@@ -89,6 +89,22 @@ header .ikincil { color: #fff; }
 .kontrast .rozet.acik { background: var(--acik); } .kontrast .rozet.riskli { background: var(--riskli); } .kontrast .rozet.kapali { background: var(--kapali); }
 
 /* ---------- hastane rotası ---------- */
+#listeler > #sekme-rota { display: block; overflow-y: auto; padding: 1rem; }
+#sekme-rota h2 { margin: 0; font-size: 1.1rem; }
+#sekme-rota h3 { margin: 1rem 0 .25rem; font-size: 1rem; }
+#rota-form { display: grid; gap: .7rem; }
+#rota-form p { margin: 0; }
+fieldset { display: flex; flex-wrap: wrap; gap: .35rem 1.2rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+legend { margin-bottom: .2rem; padding: 0; font-size: .875rem; color: var(--soluk); }
+fieldset .soluk { font-size: .875rem; }
+#rota-sonuc:not(:empty) { margin-top: 1rem; padding-top: .9rem; border-top: 1px solid var(--buz-koyu); }
+.rota-durum { margin: 0; padding: .5rem .7rem; border: 1px solid var(--buz-koyu); border-radius: 5px; font-size: .9rem; }
+.rota-yok { margin: .8rem 0 0; font-weight: 600; }
+.rota-adimlar { counter-reset: adim; }
+.rota-adimlar > li { counter-increment: adim; display: flex; align-items: center; }
+.rota-adimlar > li::before { content: counter(adim); flex: none; width: 1.6rem; margin-left: .6rem; border-radius: 1rem; background: var(--rota); color: #fff; font-size: .875rem; font-weight: 600; line-height: 1.6rem; text-align: center; }
+.kontrast .rota-adimlar > li::before { color: #000; }
+.rota-islem { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .9rem; }
 .rota-bant { stroke: var(--rota); stroke-opacity: .45; }
 .leaflet-rota-pane, .leaflet-rota-isaret-pane { transition: opacity .2s; }
 .soluk-rota { opacity: .3; }
@@ -102,7 +118,7 @@ html:not(.dar) .rota-uc.ust.merkez-uc span { bottom: 3rem; } /* ilçe merkezinin
 /* ---------- harita görünümü ve saat seçici ---------- */
 .harita-ust { display: flex; flex-wrap: wrap; justify-content: space-between; background: var(--yuzey); border-bottom: 1px solid var(--buz-koyu); }
 .harita-ust .sekmeler { border: 0; }
-#saat-secici { display: flex; align-items: center; gap: .4rem; padding: .25rem .75rem; }
+#saat-secici { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .25rem .75rem; }
 #saat-secici label { font-size: 1rem; color: var(--yazi); }
 #saat { width: auto; margin: 0; font-weight: 600; }
 #saat-secici [data-adim] { width: 2.4rem; height: 2.4rem; border: 1px solid var(--kenar); border-radius: 5px; background: none; font-size: 1.4rem; line-height: 1; }
@@ -189,7 +205,7 @@ dt { color: var(--soluk); } dd { margin: 0; overflow-wrap: anywhere; }
 .dar #harita-alani { order: -1; }
 .dar #gorsel-harita { flex: none; height: max(20rem, 52dvh); }
 .dar #listeler { border: 0; }
-.dar #listeler .liste, .dar #metin-harita { overflow: visible; }
+.dar #listeler .liste, .dar #listeler > #sekme-rota, .dar #metin-harita { overflow: visible; }
 .dar .harita-ust .sekmeler { flex: 1 0 100%; border-bottom: 1px solid var(--buz-koyu); }
 .dar #harita-alani .sekmeler button { flex: 1; padding-inline: .5rem; }
 .dar #metin-harita { padding-inline: .9rem; }

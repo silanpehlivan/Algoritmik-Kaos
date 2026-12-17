@@ -58,6 +58,7 @@
       <div class="sekmeler" role="group" aria-label="Liste seçimi">
         <button type="button" data-sekme="yerlesimler" aria-pressed="true">Yerleşimler</button>
         <button type="button" data-sekme="yollar" aria-pressed="false">Yollar</button>
+        <button type="button" data-sekme="rota" aria-pressed="false">Hastane Rotası</button>
       </div>
 
       <div id="sekme-yerlesimler">
@@ -88,6 +89,22 @@
           <label>Hava bölgesi <select name="hava_bolgesi"><option value="">Tümü</option></select></label>
         </form>
         <ul class="liste" id="yol-liste" aria-label="Yollar"></ul>
+      </div>
+
+      <div id="sekme-rota" hidden>
+        <form id="rota-form" aria-label="Hastane rotası">
+          <h2 class="gizli-metin">Hastane Rotası</h2>
+          <label>Başlangıç yerleşimi <select name="kaynak" required><option value="">Seçin</option></select></label>
+          <fieldset aria-describedby="arac-aciklama">
+            <legend>Araç tipi</legend>
+            <label class="secenek"><input type="radio" name="arac" value="standart" checked> Standart araç</label>
+            <label class="secenek"><input type="radio" name="arac" value="4x4"> 4x4 / Ambulans</label>
+            <p class="soluk" id="arac-aciklama">Standart araç yalnızca açık yoldan, 4x4 riskli yoldan da geçer. Kapalı yoldan hiçbiri geçmez.</p>
+          </fieldset>
+          <p>Seçili saat: <strong id="rota-saat"></strong></p>
+          <button class="birincil">En Yakın Hastaneyi Bul</button>
+        </form>
+        <div id="rota-sonuc"></div>
       </div>
     </section>
 
@@ -142,8 +159,8 @@
           <div id="metin-yollar"></div>
         </section>
         <section aria-labelledby="rota-baslik">
-          <h3 id="rota-baslik">Rota rehberi</h3>
-          <div id="rota"></div>
+          <h3 id="rota-baslik">Hastane rotası</h3>
+          <div id="rota-metin"></div>
         </section>
       </div>
     </section>
