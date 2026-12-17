@@ -93,6 +93,20 @@ def test_ilk_sekme_ana_icerige_gecis_baglantisi(sayfa):
     expect(sayfa.locator("#ana")).to_be_focused()
 
 
+@pytest.mark.parametrize("yazi", [100, 200])
+def test_atlama_baglantilari_yalnizca_odaklaninca_gorunur(sayfa_ac, yazi):
+    sayfa = sayfa_ac(*MOBIL, hazirlik=f"localStorage.setItem('kis-kalkani-gorunum', '{{\"yazi\": {yazi}}}')")
+    baglantilar = sayfa.locator(".atla").all()
+    assert len(baglantilar) == 2
+    for baglanti in baglantilar:
+        assert baglanti.evaluate("(a) => getComputedStyle(a).clipPath") == "inset(50%)"  # hiçbir noktası çizilmez
+        baglanti.focus()
+        assert baglanti.evaluate("""(a) => {
+            const k = a.getBoundingClientRect();
+            return document.elementFromPoint(k.x + k.width / 2, k.y + k.height / 2) === a && k.x >= 0 && k.right <= innerWidth;
+        }""")
+
+
 def test_tab_ile_her_yere_ulasilir_adsiz_durak_ve_tuzak_yoktur(sayfa):
     duraklar = []
     for _ in range(150):

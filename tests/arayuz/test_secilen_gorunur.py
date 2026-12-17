@@ -249,6 +249,7 @@ def test_pencere_boyutu_degisince_secim_gorunur_kalir(sayfa):
     panel_acildi(sayfa)
     for genislik, yukseklik in ((1000, 560), (1600, 900), (390, 844)):
         sayfa.set_viewport_size({"width": genislik, "height": yukseklik})
+        sayfa.wait_for_function("(g) => innerWidth === g && document.documentElement.classList.contains('dar') === (g <= 900)", arg=genislik)
         sayfa.evaluate("document.querySelector('#harita-alani').scrollIntoView()")
         sayfa.wait_for_timeout(150)
         gorunmeli(sayfa, "Hizan")
