@@ -9,7 +9,6 @@ const MANUEL_NOT = {
 
 // Aynı bilginin sesli okunan hâli.
 function riskMetni(y) {
-  const derece = (n) => (n < 0 ? "eksi " : "") + olcu(Math.abs(n));
   const p = y.etkenler;
   return [
     `Risk skoru: ${y.skor}. Hesaplanan durum: ${DURUM[y.hesaplanan_durum]}. Manuel durum: ${DURUM[y.manuel_durum]}.`,

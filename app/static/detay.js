@@ -7,6 +7,7 @@ const Detay = (() => {
   let acan = null; // paneli açan düğme: kapanınca odak ona döner
   let sonIstek = 0; // hızlı tıklamalarda geç gelen eski yanıt yenisinin üzerine yazmasın
   let sonYenileme = 0; // aynı koruma, arka plan yenilemesi için
+  let gecikenYenileme = false; // panel yüklenirken veri yenilendi (ör. saat değişti)
 
   // ---------- açma, yenileme, kapama ----------
 
@@ -32,6 +33,7 @@ const Detay = (() => {
   async function ac(tur, id) {
     const istek = ++sonIstek;
     acik = null;
+    gecikenYenileme = false;
     Ses.durdur();
     const odak = document.activeElement;
     if (odak !== document.body && !panel.contains(odak)) acan = odak;
@@ -43,6 +45,7 @@ const Detay = (() => {
       acik = { tur, veri };
       goster(...TURLER[tur].icerik(veri));
       Harita.gorunurYap(...TURLER[tur].noktalar(veri));
+      if (gecikenYenileme) yenile(); // gösterilen veri, beklerken eskidi
     } catch (hata) {
       if (istek === sonIstek) goster(hataKutusu(hata, () => ac(tur, id)));
     }
@@ -52,7 +55,10 @@ const Detay = (() => {
   async function yenile() {
     const kayit = acik;
     const istek = ++sonYenileme;
-    if (!kayit) return;
+    if (!kayit) {
+      gecikenYenileme = true;
+      return;
+    }
     const veri = await TURLER[kayit.tur].al(kayit.veri.id).catch(() => null);
     // Alınamadıysa eldeki bilgi kalır. Bu arada panel ya da istek değiştiyse yanıt artık eskidir.
     if (!veri || kayit !== acik || istek !== sonYenileme) return;
@@ -111,6 +117,7 @@ const Detay = (() => {
           ...(y.nufus == null ? [] : [["Nüfus", sayi(y.nufus)]]),
           ["Hastane", y.hastane ? "Var" : "Yok"],
         ]),
+        havaBolumu(y.ilce, y.hava),
         ...bolum(`Bağlı yollar (${y.bagli_yollar.length}), saat ${Saat.gosterilen()}:00`, y.bagli_yollar.map((r) => listeSatiri(
           `${r.komsu_ad} yolu`, `${sayi(r.uzunluk_km)} km, ${TIP[r.tip]}`, () => ac("yol", r.id), rozet(r.durum), "detay-yol:" + r.id)),
           "Bu yerleşime bağlı yol yok."),
@@ -122,13 +129,12 @@ const Detay = (() => {
     yol: {
       al: async (id) => {
         const kimlik = encodeURIComponent(id);
-        const onceki = riskler.get(id);
-        const [yol, gecmis] = await Promise.all([
+        const [yol, hava, gecmis] = await Promise.all([
           api(`/risk/${kimlik}?saat=${Saat.gosterilen() ?? Saat.secili()}`), // haritadaki saatle aynı
+          havaGetir(riskler.get(id)?.hava_bolgesi),
           api(`/yollar/${kimlik}/gecmis`).catch(() => null), // geçmiş alınamazsa yol bilgisi yine gösterilir
         ]);
-        // Beklerken harita yenilendiyse (ör. saat değişti) ondaki kayıt daha günceldir.
-        return { ...(riskler.get(id) === onceki ? yol : riskler.get(id)), gecmis };
+        return { ...yol, hava_kaydi: hava, gecmis };
       },
       metin: yolMetni,
       noktalar: (y) => [y.baslangic, y.bitis],
@@ -143,6 +149,7 @@ const Detay = (() => {
           ["En yüksek nokta", sayi(y.en_yuksek_rakim_m) + " m"],
           ["Hava bölgesi", y.hava_bolgesi],
         ]),
+        havaBolumu(y.hava_bolgesi, y.hava_kaydi),
         riskBolumu(y),
         ...bolum("Uçlar", [y.baslangic, y.bitis].map((u) =>
           listeSatiri(yerAdi(u), "Detayı aç", () => ac("yerlesim", u), null, "detay-yer:" + u)), ""),

@@ -43,6 +43,7 @@ const MetinHarita = (() => {
       ...(y.nufus == null ? [] : [`Nüfus: ${y.nufus}`]),
       `Konum: ${olcu(y.lat)} kuzey, ${olcu(y.lon)} doğu`, `Hastane: ${y.hastane ? "Var" : "Yok"}`,
     ].flatMap((satir) => [satir, el("br")])),
+    el("p", { textContent: havaCumlesi(y.hava) }),
     el("h4", { textContent: `Bağlı yollar (${y.bagli_yollar.length}), saat ${Saat.gosterilen()}:00` }),
     el("ul", { className: "liste cerceve" }, ...y.bagli_yollar.map((r) =>
       listeSatiri(yolCumlesi(r, r.komsu_ad), "Yol detayını aç", () => Detay.yol(r.id), null, "metin-yol:" + r.id))),

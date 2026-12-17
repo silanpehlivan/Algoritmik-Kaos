@@ -34,11 +34,12 @@ async function api(adres, secenekler) {
   return veri;
 }
 
-// Yerleşim ve bağlı yolları. API'deki yol durumu elle verilen durumdur; haritadaki çizgiyle aynı
-// görünsün diye yerine gösterilen saatin nihai durumu yazılır.
+// Yerleşim, bağlı yolları ve ilçesinin havası. API'deki yol durumu elle verilen durumdur; haritadaki
+// çizgiyle aynı görünsün diye yerine gösterilen saatin nihai durumu yazılır.
 async function yerlesimGetir(id) {
-  const y = await api("/yerlesimler/" + encodeURIComponent(id));
-  return { ...y, bagli_yollar: y.bagli_yollar.map((r) => ({ ...r, durum: riskler.get(r.id)?.durum ?? r.durum })) };
+  const [y, hava] = await Promise.all([
+    api("/yerlesimler/" + encodeURIComponent(id)), havaGetir(yerlesimler.get(id)?.ilce)]);
+  return { ...y, hava, bagli_yollar: y.bagli_yollar.map((r) => ({ ...r, durum: riskler.get(r.id)?.durum ?? r.durum })) };
 }
 
 const bilgiler = (ciftler) => el("dl", {}, ...ciftler.flatMap(([ad, deger]) =>
@@ -96,6 +97,7 @@ function odagiKoru(kutu, ciz) {
 // ---------- Metin anlatımı: detay paneli, metinsel harita ve sesli okuma aynı cümleleri kullanır ----------
 
 const olcu = (n) => String(n).replace(".", ",");
+const derece = (n) => (n < 0 ? "eksi " : "") + olcu(Math.abs(n));
 const yolCumlesi = (yol, ad) =>
   `${ad}: ${olcu(yol.uzunluk_km)} kilometre, ${TIP[yol.tip].toLowerCase()}, ${DURUM[yol.durum].toLowerCase()}.`;
 
@@ -106,6 +108,7 @@ function yerlesimMetni(y) {
     `Rakım: ${olcu(y.rakim_m)} metre.`,
     ...(y.nufus == null ? [] : [`Nüfus: ${y.nufus}.`]),
     `Hastane: ${y.hastane ? "Var" : "Yok"}.`,
+    havaCumlesi(y.hava),
     `Bağlı yollar: ${y.bagli_yollar.length}. Durumları saat ${Saat.gosterilen()}:00 için.`,
     ...y.bagli_yollar.map((r) => yolCumlesi(r, r.komsu_ad)),
     `Komşu yerleşimler: ${y.komsular.map((k) => k.ad).join(", ") || "yok"}.`,
