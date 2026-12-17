@@ -4,10 +4,73 @@
   <meta charset="utf-8">
   <title>Kış Kalkanı</title>
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- TODO(Barisik-Merve, #4 / İster 1.4): Leaflet haritası, yollar duruma göre renkli -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="/static/stil.css">
 </head>
 <body>
-  <h1>Kış Kalkanı</h1>
-  <p>Ön yüz yapım aşamasında. API belgesi: <a href="/docs">/docs</a></p>
+  <header>
+    <h1>Kış Kalkanı</h1>
+    <p id="ozet" aria-live="polite">Yükleniyor…</p>
+    <a href="/docs">API belgesi</a>
+  </header>
+
+  <main>
+    <section id="listeler" aria-label="Listeler">
+      <nav>
+        <button type="button" data-sekme="yerlesimler" aria-pressed="true">Yerleşimler</button>
+        <button type="button" data-sekme="yollar" aria-pressed="false">Yollar</button>
+      </nav>
+
+      <div id="sekme-yerlesimler">
+        <form class="filtre" id="yerlesim-filtre">
+          <label>İlçe <select name="ilce"><option value="">Tümü</option></select></label>
+          <label>Sırala
+            <select name="sirala">
+              <option value="">Varsayılan</option><option value="rakim">Rakım</option><option value="nufus">Nüfus</option>
+            </select></label>
+          <label>Yön
+            <select name="yon" disabled><option value="asc">Artan</option><option value="desc">Azalan</option></select></label>
+        </form>
+        <ul class="liste" id="yerlesim-liste"></ul>
+      </div>
+
+      <div id="sekme-yollar" hidden>
+        <form class="filtre" id="yol-filtre">
+          <label>Durum
+            <select name="durum">
+              <option value="">Tümü</option><option value="acik">Açık</option>
+              <option value="riskli">Riskli</option><option value="kapali">Kapalı</option>
+            </select></label>
+          <label>Tip
+            <select name="tip">
+              <option value="">Tümü</option><option value="asfalt">Asfalt</option>
+              <option value="stabilize">Stabilize</option><option value="toprak">Toprak</option>
+            </select></label>
+          <label>Hava bölgesi <select name="hava_bolgesi"><option value="">Tümü</option></select></label>
+        </form>
+        <ul class="liste" id="yol-liste"></ul>
+      </div>
+    </section>
+
+    <section id="harita-alani" aria-label="Harita">
+      <div id="harita"></div>
+      <p id="altlik-uyari" role="status" hidden>Harita altlığı yüklenemedi. Yerleşimler ve yollar kullanılabilir.</p>
+      <div id="gosterge">
+        <span><i class="cizgi acik"></i>Açık</span>
+        <span><i class="cizgi riskli"></i>Riskli</span>
+        <span><i class="cizgi kapali"></i>Kapalı</span>
+        <span><i class="isaret merkez hastane"></i>Merkez, hastane var</span>
+        <span><i class="isaret koy"></i>Köy</span>
+      </div>
+      <aside id="detay" aria-label="Detay" hidden></aside>
+    </section>
+  </main>
+
+  <script src="/static/vendor/leaflet/leaflet.js"></script>
+  <script src="/static/ortak.js"></script>
+  <script src="/static/harita.js"></script>
+  <script src="/static/detay.js"></script>
+  <script src="/static/uygulama.js"></script>
 </body>
 </html>
