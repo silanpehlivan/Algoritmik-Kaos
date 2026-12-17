@@ -95,6 +95,7 @@ async function yollariYenile() {
     Saat.veriGeldi(saat);
     Harita.yollariCiz(yollar, Detay.yol);
     ozetYaz(yollar, saat);
+    Detay.yenile();
     if (!sonDurumlar) secenekleriYaz("#yol-filtre [name=hava_bolgesi]", yollar.map((y) => y.hava_bolgesi));
     const durumlar = yollar.map((y) => y.id + y.durum).join();
     if (durumlar !== sonDurumlar) yolListesi(); // liste yalnızca gerçekten değişince yenilenir

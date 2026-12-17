@@ -1,12 +1,6 @@
 // Yol detayındaki risk analizi. Skor, puanlar ve durumlar /api/risk yanıtından olduğu gibi yazılır;
 // risk motoru app/risk.py'dedir, burada hesap yapılmaz.
 
-// Skor düşükken yolun neden hâlâ kapalı ya da riskli göründüğünü açıklar.
-const MANUEL_NOT = {
-  kapali: "Bu yol elle kapatıldı. Hava düzelse de her saatte kapalı görünür.",
-  riskli: "Bu yol elle riskli işaretlendi. Hiçbir saatte açık görünmez.",
-};
-
 function riskBolumu(y) {
   const etkenler = [
     ["Yol tipi", TIP[y.tip], y.etkenler.yol_tipi],
@@ -25,7 +19,6 @@ function riskBolumu(y) {
       ["Manuel durum", DURUM[y.manuel_durum]],
       ["Risk skoru", y.skor],
     ]),
-    ...(MANUEL_NOT[y.manuel_durum] ? [el("p", { className: "soluk", textContent: MANUEL_NOT[y.manuel_durum] })] : []),
     el("table", {},
       el("thead", {}, el("tr", {}, ...["Etken", "Değer", "Puan"].map((ad) => baslikHucresi(ad, "col")))),
       el("tbody", {}, ...etkenler.map(([ad, deger, puan]) => el("tr", {}, baslikHucresi(ad, "row"), hucre(deger), hucre(puan)))),

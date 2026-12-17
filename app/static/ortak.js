@@ -34,6 +34,9 @@ async function api(adres, secenekler) {
   return veri;
 }
 
+const bilgiler = (ciftler) => el("dl", {}, ...ciftler.flatMap(([ad, deger]) =>
+  [el("dt", { textContent: ad }), el("dd", { textContent: deger })]));
+
 const rozet = (durum) => el("span", { className: "rozet " + durum, textContent: DURUM[durum] });
 
 function listeSatiri(baslik, aciklama, tikla, sag) {

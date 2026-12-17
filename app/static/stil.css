@@ -82,6 +82,11 @@ small { display: block; color: var(--soluk); font-size: 13px; }
 .kapat { position: absolute; top: 8px; right: 8px; width: 38px; height: 38px; border: 0; background: none; font-size: 24px; line-height: 1; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 10px 0 0; }
 dt { color: var(--soluk); } dd { margin: 0; }
+.risk table { width: 100%; margin-top: 10px; border-collapse: collapse; }
+.risk th, .risk td { padding: 5px 0; border-top: 1px solid var(--buz-koyu); text-align: left; font-weight: 400; }
+.risk :is(th, td):last-child { text-align: right; }
+.risk thead th { border: 0; color: var(--soluk); font-size: 13px; }
+.risk tfoot :is(th, td) { font-weight: 600; }
 .birincil { padding: 9px; border: 0; border-radius: 5px; background: var(--mavi); color: var(--beyaz); font-weight: 600; }
 .birincil:disabled { opacity: .6; }
 
