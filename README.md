@@ -162,6 +162,15 @@ Her yolun riski, yolun `hava_bolgesi` ilçesinin o saatteki havasıyla hesaplan�
 | Rakım | yolun en yüksek noktası 1800 m ve üzeri | +1 |
 | Buzlanma | sıcaklık −10 °C ve altı | +1 |
 
+**S4, Valilik kararı** (diğer kurallar aynen geçerli):
+
+| Etken | Koşul | Puan |
+|---|---|---|
+| Gece | 22:00–06:00 (22:00 dahil, 06:00 hariç) ve yolun en yüksek noktası 1800 m ve üzeri | +1 |
+| Çamur | toprak yolda sıcaklık 0 °C'nin üzerinde | +1 |
+
+Karar varsayılan olarak yürürlüktedir; `etkenler` dökümünde `gece` ve `camur` olarak görünür. `VALILIK_KURALLARI=0` ortam değişkeni bu iki kuralı kapatır. Organizatörün Modül 2 örnekleri karardan önceki kurallarla hesaplandığı için testleri bu ayarla doğrulanır. S4 sorguları `tests/test_s4_valilik.py` dosyasında: K15 05:00 ULAŞILAMAZ; K15 06:00 GUR, 19,5, Y29 + Y28; K10 01:00 AHL, 30, Y24 + Y23; K12 23:00 ADC, 25, Y26 + Y25; Y22 12:00 skor 5, kapalı.
+
 Skor 0–2 açık, 3–4 riskli, 5 ve üzeri kapalı. Manuel durum `yollar.durum` sütunundan gelir: elle kapalı yapılan yol hava ne olursa olsun kapalı, elle riskli işaretlenen yol en az riskli sayılır.
 
 | Metot | Adres | Açıklama |
