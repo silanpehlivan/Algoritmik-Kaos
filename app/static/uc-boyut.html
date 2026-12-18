@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kış Kalkanı – 3D arazi haritası</title>
+  <!-- Ek geliştirme: 3D arazi. MapLibre GL ve yükseklik karoları internetten gelir; gelmezse sayfa
+       uyarı gösterir. Ana harita (/) Leaflet ile çalışmaya devam eder, bu sayfaya bağlı değildir. -->
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+  <style>
+    html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; color: #10294a; }
+    #harita { position: absolute; inset: 0; }
+    .panel { position: absolute; top: .8rem; left: .8rem; z-index: 2; max-width: 22rem; padding: .7rem .9rem;
+             background: rgba(255,255,255,.94); border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,.2); }
+    .panel h1 { margin: 0 0 .3rem; font-size: 1.05rem; }
+    .panel p { margin: .3rem 0; font-size: .85rem; }
+    .panel label { font-size: .9rem; }
+    .gosterge span { display: inline-block; margin-right: .6rem; font-size: .8rem; }
+    .gosterge i { display: inline-block; width: 1.4rem; height: 0; margin-right: .25rem; vertical-align: middle; border-top: 4px solid; }
+    .uyari { color: #b01f1f; font-weight: 600; }
+    a { color: #1d5c9c; }
+    .yer { width: 12px; height: 12px; border: 2px solid #fff; border-radius: 50%; background: #10294a; box-shadow: 0 0 3px #000; cursor: pointer; }
+    .yer.hastane { width: 16px; height: 16px; background: #1a4fd6; }
+  </style>
+</head>
+<body>
+  <div id="harita" role="region" aria-label="3D arazi haritası"></div>
+  <div class="panel">
+    <h1>3D arazi haritası</h1>
+    <p>Yollar seçilen saatteki risk durumuna göre renklidir. Dağların yüksekliği 2,2 kat abartılmıştır: 1800 m üstündeki geçitler (rakım kuralı +1) belirgin görünür.</p>
+    <label>Saat (15 Ocak 2027): <select id="saat"></select></label>
+    <p class="gosterge" aria-label="Gösterge">
+      <span><i style="border-color:#1f8a4c"></i>açık</span>
+      <span><i style="border-color:#e07b00;border-top-style:dashed"></i>riskli</span>
+      <span><i style="border-color:#d02c2c;border-top-style:dotted"></i>kapalı</span>
+    </p>
+    <p>Sağ tık ya da Ctrl + sürükle: döndür ve eğ. <a href="/">2D haritaya dön</a></p>
+    <p id="durum" role="status"></p>
+  </div>
+
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script>
+    const RENK = { acik: "#1f8a4c", riskli: "#e07b00", kapali: "#d02c2c" };
+    const durum = document.getElementById("durum");
+    const secim = document.getElementById("saat");
+    for (let s = 0; s < 24; s++) {
+      const d = String(s).padStart(2, "0");
+      secim.append(new Option(d + ":00", d, false, d === "07"));
+    }
+    const getir = (adres) => fetch(adres).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+
+    if (!window.maplibregl) {
+      durum.className = "uyari";
+      durum.textContent = "3D kütüphanesi yüklenemedi (internet gerekli). 2D harita çalışmaya devam eder.";
+    } else {
+      const harita = new maplibregl.Map({
+        container: "harita",
+        center: [42.2, 38.45], zoom: 9.4, pitch: 70, bearing: -35, maxPitch: 85,
+        style: {
+          version: 8,
+          sources: {
+            osm: { type: "raster", tileSize: 256, attribution: "© OpenStreetMap katkıda bulunanlar",
+                   tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"] },
+            // Açık yükseklik verisi (Terrarium biçimi, AWS Open Data): anahtar istemez.
+            arazi: { type: "raster-dem", encoding: "terrarium", tileSize: 256, maxzoom: 14,
+                     tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],
+                     attribution: "Yükseklik: Mapzen Terrain Tiles (AWS Open Data)" },
+            // Gölgelendirme için aynı veri ayrı kaynak olarak (MapLibre arazi ve gölgede ayrı kaynak önerir).
+            golge: { type: "raster-dem", encoding: "terrarium", tileSize: 256, maxzoom: 14,
+                     tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"] },
+          },
+          layers: [
+            { id: "osm", type: "raster", source: "osm" },
+            { id: "golge", type: "hillshade", source: "golge",
+              paint: { "hillshade-exaggeration": 0.6, "hillshade-shadow-color": "#2b3a4a" } },
+          ],
+          terrain: { source: "arazi", exaggeration: 2.2 },
+          sky: {},
+        },
+      });
+      harita.addControl(new maplibregl.NavigationControl({ visualizePitch: true }));
+      harita.addControl(new maplibregl.TerrainControl({ source: "arazi", exaggeration: 2.2 }));
+
+      let yerler = new Map();
+      let yollar = [];
+
+      async function yollariCiz() {
+        durum.textContent = "Risk verisi alınıyor…";
+        // Durumlar çekirdeğin risk motorundan (/api/risk) gelir; bu sayfa hesap yapmaz.
+        const riskler = await getir("/api/risk?saat=" + secim.value);
+        const durumu = new Map(riskler.map((r) => [r.id, r]));
+        const veri = {
+          type: "FeatureCollection",
+          features: yollar.map((y) => {
+            const r = durumu.get(y.id);
+            return {
+              type: "Feature",
+              properties: { id: y.id, durum: r.durum, skor: r.skor, renk: RENK[r.durum],
+                            ad: `${yerler.get(y.baslangic).ad} – ${yerler.get(y.bitis).ad}` },
+              geometry: { type: "LineString", coordinates: [y.baslangic, y.bitis].map((id) => [yerler.get(id).lon, yerler.get(id).lat]) },
+            };
+          }),
+        };
+        if (harita.getSource("yollar")) harita.getSource("yollar").setData(veri);
+        else {
+          harita.addSource("yollar", { type: "geojson", data: veri });
+          harita.addLayer({ id: "yollar-alt", type: "line", source: "yollar",
+            paint: { "line-color": "#fff", "line-width": 8, "line-opacity": 0.8 } });
+          for (const [d, dizi] of [["acik", null], ["riskli", [2, 1.5]], ["kapali", [0.5, 1.5]]]) {
+            harita.addLayer({ id: "yollar-" + d, type: "line", source: "yollar", filter: ["==", ["get", "durum"], d],
+              layout: { "line-cap": "round" },
+              paint: { "line-color": ["get", "renk"], "line-width": 5, ...(dizi ? { "line-dasharray": dizi } : {}) } });
+            harita.on("click", "yollar-" + d, (o) => {
+              const p = o.features[0].properties;
+              new maplibregl.Popup().setLngLat(o.lngLat)
+                .setText(`${p.id} ${p.ad}: ${p.durum} (skor ${p.skor}, saat ${secim.value}:00)`).addTo(harita);
+            });
+          }
+        }
+        const sayi = (d) => riskler.filter((r) => r.durum === d).length;
+        durum.className = "";
+        durum.textContent = `${secim.value}:00 · ${sayi("acik")} açık, ${sayi("riskli")} riskli, ${sayi("kapali")} kapalı yol.`;
+      }
+
+      harita.on("load", async () => {
+        try {
+          const [yerListesi, yolListesi] = await Promise.all([getir("/api/yerlesimler"), getir("/api/yollar")]);
+          yerler = new Map(yerListesi.map((y) => [y.id, y]));
+          yollar = yolListesi;
+          for (const y of yerListesi) {
+            const nokta = document.createElement("div");
+            nokta.className = "yer" + (y.hastane ? " hastane" : "");
+            nokta.title = `${y.ad} (${y.rakim_m} m)${y.hastane ? ", hastane" : ""}`;
+            new maplibregl.Marker({ element: nokta }).setLngLat([y.lon, y.lat])
+              .setPopup(new maplibregl.Popup({ offset: 10 }).setText(nokta.title)).addTo(harita);
+          }
+          await yollariCiz();
+        } catch (hata) {
+          durum.className = "uyari";
+          durum.textContent = "Veri alınamadı: " + hata.message;
+        }
+      });
+      harita.on("error", (o) => {
+        if (String(o.error?.message || "").includes("elevation")) {
+          durum.className = "uyari";
+          durum.textContent = "Yükseklik verisi alınamadı; harita düz gösteriliyor.";
+        }
+      });
+      secim.addEventListener("change", () => yollariCiz().catch((h) => { durum.className = "uyari"; durum.textContent = "Risk verisi alınamadı: " + h.message; }));
+    }
+  </script>
+</body>
+</html>

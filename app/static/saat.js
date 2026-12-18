@@ -52,5 +52,11 @@ const Saat = (() => {
     }));
   }
 
-  return { secili: () => secim.value, gosterilen: () => gosterilen, yazi, veriGeldi, veriGelmedi };
+  // Başka bir ekrandan saat seçmek için (ör. kalkış saati şeridi): seçici aynı "change" yolundan geçer.
+  function sec(saat) {
+    secim.value = String(saat).slice(0, 2).padStart(2, "0");
+    secim.dispatchEvent(new Event("change"));
+  }
+
+  return { secili: () => secim.value, gosterilen: () => gosterilen, yazi, veriGeldi, veriGelmedi, sec };
 })();
