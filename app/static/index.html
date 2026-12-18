@@ -117,7 +117,8 @@
     <section id="harita-alani" aria-label="Harita">
       <div class="harita-ust">
         <div class="sekmeler" role="group" aria-label="Harita görünümü">
-          <button type="button" data-gorunum="gorsel" aria-pressed="true">Görsel Harita</button>
+          <button type="button" data-gorunum="uc" aria-pressed="true">3D Harita</button>
+          <button type="button" data-gorunum="gorsel" aria-pressed="false">Görsel Harita</button>
           <button type="button" data-gorunum="metin" aria-pressed="false">Erişilebilir Harita</button>
         </div>
         <div id="saat-secici" role="group" aria-label="Haritanın saati">
@@ -142,6 +143,12 @@
         </div>
       </div>
       <p id="altlik-uyari" role="status" hidden></p>
+
+      <!-- Ek geliştirme: 3D arazi (app/static/uc-boyut.html). Saat seçiciyle eşlenir; internet yoksa
+           kendi uyarısını gösterir ve 2D harita (Görsel Harita) çalışmaya devam eder. -->
+      <div id="uc-harita" hidden>
+        <iframe id="uc-cerceve" src="/3d?gomulu=1" title="3D arazi haritası: yollar seçilen saatteki risk rengiyle dağların üstünde"></iframe>
+      </div>
 
       <div id="metin-harita" hidden>
         <h2>Erişilebilir Harita</h2>

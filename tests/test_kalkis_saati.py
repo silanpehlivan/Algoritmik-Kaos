@@ -84,3 +84,12 @@ def test_uc_boyutlu_harita_sayfasi(istemci):
     for uc in ("/api/risk?saat=", "/api/yerlesimler", "/api/yollar"):
         assert uc in r.text
     assert 'href="/3d"' in istemci.get("/").text
+
+
+def test_ana_sayfada_3d_varsayilan_gorunum(istemci):
+    """3D arazi, harita panelinde varsayılan görünümdür; 2D ve Erişilebilir Harita sekme olarak kalır."""
+    html = istemci.get("/").text
+    assert 'data-gorunum="uc" aria-pressed="true"' in html and 'src="/3d?gomulu=1"' in html
+    assert 'data-gorunum="gorsel"' in html and 'data-gorunum="metin"' in html
+    js = istemci.get("/static/erisim.js").text
+    assert "uc: true" in js and "postMessage" in js

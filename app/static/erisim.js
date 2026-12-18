@@ -6,10 +6,11 @@ const Erisim = (() => {
   const BOYUTLAR = [100, 125, 150, 175, 200];
   const kok = document.documentElement;
 
-  const tercih = { ses: true, kontrast: matchMedia("(prefers-contrast: more)").matches, metin: false, yazi: 100 };
+  // uc: harita panelinde 3D arazi görünümü (varsayılan). metin seçiliyse o önce gelir.
+  const tercih = { ses: true, kontrast: matchMedia("(prefers-contrast: more)").matches, metin: false, uc: true, yazi: 100 };
   try {
     const kayitli = JSON.parse(localStorage.getItem(ANAHTAR)) ?? {};
-    for (const ad of ["ses", "kontrast", "metin"]) if (typeof kayitli[ad] === "boolean") tercih[ad] = kayitli[ad];
+    for (const ad of ["ses", "kontrast", "metin", "uc"]) if (typeof kayitli[ad] === "boolean") tercih[ad] = kayitli[ad];
     if (BOYUTLAR.includes(kayitli.yazi)) tercih.yazi = kayitli.yazi;
   } catch { /* depolama kapalı ya da bozuk: varsayılanlarla devam */ }
 
@@ -35,15 +36,18 @@ const Erisim = (() => {
     $("#tercih-kontrast").checked = tercih.kontrast;
     $("#tercih-metin").checked = tercih.metin;
     $("#yazi-deger").textContent = "%" + tercih.yazi;
-    $("#gorsel-harita").hidden = tercih.metin;
-    $("#metin-harita").hidden = !tercih.metin;
+    const gorunum = tercih.metin ? "metin" : tercih.uc ? "uc" : "gorsel";
+    $("#uc-harita").hidden = gorunum !== "uc";
+    $("#gorsel-harita").hidden = gorunum !== "gorsel";
+    $("#metin-harita").hidden = gorunum !== "metin";
     for (const d of document.querySelectorAll("[data-gorunum]")) {
-      d.setAttribute("aria-pressed", (d.dataset.gorunum === "metin") === tercih.metin);
+      d.setAttribute("aria-pressed", d.dataset.gorunum === gorunum);
     }
   }
 
-  function degistir(ad, deger) {
+  function degistir(ad, deger, ek = {}) {
     tercih[ad] = deger;
+    Object.assign(tercih, ek);
     uygula();
     try { localStorage.setItem(ANAHTAR, JSON.stringify(tercih)); } catch { /* kaydedilemezse bu oturumda geçerli */ }
   }
@@ -91,8 +95,16 @@ const Erisim = (() => {
   $("#yazi-buyut").onclick = () => yaziDegistir(1);
 
   for (const d of document.querySelectorAll("[data-gorunum]")) {
-    d.onclick = () => degistir("metin", d.dataset.gorunum === "metin");
+    d.onclick = () => degistir("metin", d.dataset.gorunum === "metin",
+      d.dataset.gorunum === "metin" ? {} : { uc: d.dataset.gorunum === "uc" });
   }
+
+  // 3D çerçeve aynı saati gösterir: saat ya da bir yolun durumu değişince ona haber verilir.
+  const ucCerceve = $("#uc-cerceve");
+  const ucGuncelle = () => ucCerceve.contentWindow?.postMessage({ saat: Saat.secili() }, location.origin);
+  ucCerceve.addEventListener("load", ucGuncelle);
+  document.addEventListener("saat-degisti", ucGuncelle);
+  document.addEventListener("yol-degisti", ucGuncelle);
 
   addEventListener("resize", duzen);
   uygula();
