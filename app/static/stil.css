@@ -201,25 +201,6 @@ dt { color: var(--soluk); } dd { margin: 0; overflow-wrap: anywhere; }
 .uyari-kutusu { margin: 0; padding: .5rem .7rem; border: 1px solid #a85500; border-radius: 5px; background: #fff6e8; color: #10294a; font-size: .9rem; }
 .kontrast .uyari-kutusu { border-color: var(--riskli); background: #000; color: #fff; }
 
-/* ---------- dar düzen: üstte harita, altta liste, alttan açılan detay ---------- */
-.dar body { height: auto; min-height: 100dvh; }
-.dar main { display: flex; flex-direction: column; }
-.dar #harita-alani { order: -1; }
-.dar #gorsel-harita { flex: none; height: max(20rem, 52dvh); }
-.dar #listeler { border: 0; }
-.dar #listeler .liste, .dar #listeler > #sekme-rota, .dar #metin-harita { overflow: visible; }
-.dar .harita-ust .sekmeler { flex: 1 0 100%; border-bottom: 1px solid var(--buz-koyu); }
-.dar #harita-alani .sekmeler button { flex: 1; padding-inline: .5rem; }
-.dar #metin-harita { padding-inline: .9rem; }
-.dar .filtre { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr)); }
-.dar #ozet { flex-basis: 100%; order: 1; }
-.dar .ust-islem { margin-left: auto; }
-.dar #gosterge { left: .4rem; max-width: calc(100% - .8rem); gap: .1rem .7rem; padding: .3rem .5rem; font-size: .8rem; }
-.dar #detay { position: fixed; inset: auto 0 0 0; z-index: 1100; width: auto; max-height: 60dvh; border: 1px solid var(--kenar); border-radius: 12px 12px 0 0; box-shadow: 0 -6px 24px #10294a40; }
-/* Alttaki panel açıkken klavye odağı panelin arkasında kalmasın. */
-html.dar:has(#detay:not([hidden])) { scroll-padding-bottom: 62dvh; }
-.dar body:has(#detay:not([hidden])) { padding-bottom: 60dvh; }
-
 /* ---------- tema seçici, özet kartları, tam ekran ---------- */
 .tema-secici { display: inline-flex; border: 1px solid #ffffffa0; border-radius: 6px; }
 .tema-secici button { min-height: 2.5rem; padding: .35rem .6rem; border: 0; background: none; color: #fff; }
@@ -267,3 +248,22 @@ html[data-tema="koyu"]:not(.kontrast) #harita .leaflet-control-attribution a { c
 html[data-tema="koyu"]:not(.kontrast) #harita path[stroke="#1f8a4c"] { stroke: var(--acik); }
 html[data-tema="koyu"]:not(.kontrast) #harita path[stroke="#e07b00"] { stroke: var(--riskli); }
 html[data-tema="koyu"]:not(.kontrast) #harita path[stroke="#d02c2c"] { stroke: var(--kapali); }
+
+/* ---------- dar düzen: üstte harita, altta liste, alttan açılan detay ---------- */
+.dar body { height: auto; min-height: 100dvh; }
+.dar main { display: flex; flex-direction: column; }
+.dar #harita-alani { order: -1; }
+.dar #gorsel-harita { flex: none; height: max(20rem, 52dvh); }
+.dar #listeler { border: 0; }
+.dar #listeler .liste, .dar #listeler > #sekme-rota, .dar #metin-harita { overflow: visible; }
+.dar .harita-ust .sekmeler { flex: 1 0 100%; border-bottom: 1px solid var(--buz-koyu); }
+.dar #harita-alani .sekmeler button { flex: 1; padding-inline: .5rem; }
+.dar #metin-harita { padding-inline: .9rem; }
+.dar .filtre { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr)); }
+.dar #ozet { flex-basis: 100%; order: 1; }
+.dar .ust-islem { margin-left: auto; }
+.dar #gosterge { left: .4rem; max-width: calc(100% - .8rem); gap: .1rem .7rem; padding: .3rem .5rem; font-size: .8rem; }
+.dar #detay { position: fixed; inset: auto 0 0 0; z-index: 1100; width: auto; max-height: 60dvh; border: 1px solid var(--kenar); border-radius: 12px 12px 0 0; box-shadow: 0 -6px 24px #10294a40; }
+/* Alttaki panel açıkken klavye odağı panelin arkasında kalmasın. */
+html.dar:has(#detay:not([hidden])) { scroll-padding-bottom: 62dvh; }
+.dar body:has(#detay:not([hidden])) { padding-bottom: 60dvh; }
