@@ -19,7 +19,7 @@ from collections.abc import Callable
 
 ULASILAMAZ = "ULAŞILAMAZ"  # çekirdeğin rota cevabındaki sonuç değeri
 DURUM = {"acik": "açık", "riskli": "riskli", "kapali": "kapalı"}
-ARAC = {"standart": "standart araç", "4x4": "4x4 / ambulans"}
+ARAC_KISA = {"standart": "standart araç", "4x4": "4x4"}
 # Çekirdeğin rota kuralı (İster 2.3): araç hangi durumdaki yoldan geçebilir.
 KULLANILABILIR = {"standart": {"acik"}, "4x4": {"acik", "riskli"}}
 ETKEN_SIRASI = ("yol_tipi", "kar", "ruzgar", "rakim", "buzlanma", "gece", "camur")  # gece, çamur: S4 Valilik
@@ -49,15 +49,23 @@ def gerekce_yaz(rota: dict, riskler: list[dict], *, yazici: Yazici | None = None
 
 
 def sablon_gerekce(rota: dict, riskler: list[dict]) -> list[str]:
-    """Çekirdeğin verisinden, tekrarsız ve sıralı gerekçe cümleleri."""
+    """Çekirdeğin verisinden, tekrarsız ve sıralı gerekçe cümleleri; her cümle bir yolla başlar.
+
+    Önce rotadaki yollar (rota sırasıyla), sonra rotanın geçtiği yerleşimlerde bu araçla
+    kullanılamayan yollar. ULAŞILAMAZ ise kaynağı hastanelerden ayıran yollar. Hastane ve toplam
+    maliyet ajanın `cevap` alanındadır; burada yalnızca yolların nedeni yazılır.
+    """
     riskler = [r for r in riskler or [] if isinstance(r, dict) and r.get("id")]
     yollar = {r["id"]: r for r in riskler}
-    satirlar = [_rota_ozeti(rota)]
     if rota.get("sonuc") == ULASILAMAZ:
-        satirlar += _kopuk_bolge(rota, riskler)
+        satirlar = _kopuk_bolge(rota, riskler)
+    elif rota.get("maliyet") is None or not (rota.get("hedef_ad") or rota.get("hedef")):
+        satirlar = ["Rota sonucu eksik geldi; hedef hastane ve maliyet açıklanamıyor."]
+    elif not rota.get("adimlar"):
+        satirlar = [f"Hastane başlangıç yerleşiminde ({rota.get('hedef_ad') or rota.get('hedef')}); "
+                    f"yola çıkmak gerekmiyor, toplam maliyet {_sayi(rota['maliyet'])}."]
     else:
-        for adim in rota.get("adimlar") or []:
-            satirlar.append(_adim_cumlesi(adim, yollar.get(adim.get("id"))))
+        satirlar = [_adim_cumlesi(a, yollar.get(a.get("id"))) for a in rota["adimlar"]]
         satirlar += _kullanilmayan_komsular(rota, riskler)
     return list(dict.fromkeys(satirlar))  # sırayı koruyarak tekrarları atar
 
@@ -68,41 +76,25 @@ def yol_gerekcesi(r: dict) -> str:
     ad, skor = f"{r['id']} {_durum(durum)}", _skor_metni(r)
     if manuel == "kapali" and durum == "kapali":
         if hesap == "kapali":
-            return f"{ad}: elle kapatıldı, havaya göre de kapalı ({skor})"
+            return f"{ad} ({skor}); hem havaya göre hem elle kapalı"
         return f"{ad}: hava nedeniyle değil, elle kapatıldığı için (havaya göre hesaplanan durum {_durum(hesap)}, {skor})"
     if manuel == "riskli" and durum == "riskli" and hesap == "acik":
         return f"{ad}: hava nedeniyle değil, elle riskli işaretlendiği için (havaya göre hesaplanan durum açık, {skor})"
     if manuel == "riskli" and durum == "riskli":
         return f"{ad} ({skor}); ayrıca elle riskli işaretli"
     if manuel == "riskli" and durum == "kapali":
-        return f"{ad} ({skor}): elle riskli işaretli ama havaya göre kapalı"
+        return f"{ad} ({skor}); elle riskli işaretli ama havaya göre kapalı"
     if manuel != "acik":  # beklenmeyen birleşim: yorum katmadan olduğu gibi yazılır
         return f"{ad} ({skor}); elle verilen durum {_durum(manuel)}, havaya göre hesaplanan durum {_durum(hesap)}"
     return f"{ad} ({skor})"
 
 
-def _rota_ozeti(rota: dict) -> str:
-    kaynak = rota.get("kaynak_ad") or rota.get("kaynak") or "Başlangıç"
-    saat = f"Saat {rota['saat']}: " if rota.get("saat") else ""
-    if rota.get("sonuc") == ULASILAMAZ:
-        arac = ARAC.get(rota.get("arac"), "bu araç")
-        return f"{saat}{kaynak} çıkışlı {arac} için ulaşılabilir hastane yok (çekirdek sonucu: {ULASILAMAZ})."
-    hedef = rota.get("hedef_ad") or rota.get("hedef")
-    if rota.get("maliyet") is None or not hedef:
-        return f"{saat}rota sonucu eksik geldi; hedef hastane ve maliyet açıklanamıyor."
-    if not rota.get("yollar"):
-        return f"{saat}hastane başlangıç yerleşiminde ({hedef}); yola çıkmak gerekmiyor, toplam maliyet {_sayi(rota['maliyet'])}."
-    yollar = " → ".join(rota["yollar"])
-    return (f"{saat}{kaynak} çıkışlı rota {hedef} hastanesine {yollar} üzerinden gider; "
-            f"toplam maliyet {_sayi(rota['maliyet'])} (çekirdek hesabı).")
-
-
 def _adim_cumlesi(adim: dict, r: dict | None) -> str:
-    olcu = f"{_sayi(adim['uzunluk_km'])} km, maliyet {_sayi(adim['maliyet'])}"
+    olcu = f"rotada {_sayi(adim['uzunluk_km'])} km, maliyet {_sayi(adim['maliyet'])}"
     if r is None:
-        return (f"Rotada {adim['id']} {_durum(adim.get('durum'))} ({olcu}); bu yolun risk kaydı alınamadı, "
+        return (f"{adim['id']} {_durum(adim.get('durum'))}; {olcu}; bu yolun risk kaydı alınamadı, "
                 "skoru ve etkenleri açıklanamıyor.")
-    cumle = f"Rotada {yol_gerekcesi(r)}; {olcu}"
+    cumle = f"{yol_gerekcesi(r)}; {olcu}"
     if adim.get("durum") and adim["durum"] != r["durum"]:
         cumle += f"; rota hesabındaki durum {_durum(adim['durum'])}"
     return cumle + "."
@@ -113,31 +105,27 @@ def _kullanilmayan_komsular(rota: dict, riskler: list[dict]) -> list[str]:
 
     Bu yolların rotayı değiştirdiği iddia edilmez; yalnızca neden kullanılamadıkları yazılır.
     """
-    izinli = KULLANILABILIR.get(rota.get("arac"))
-    adimlar = rota.get("adimlar") or []
+    arac, adimlar = rota.get("arac"), rota.get("adimlar") or []
+    izinli = KULLANILABILIR.get(arac)
     if izinli is None or not adimlar:
         return []
     dugumler = {rota.get("kaynak")} | {a.get("nereye") for a in adimlar[:-1]}
     rotadaki = set(rota.get("yollar") or [])
-    satirlar = []
-    for r in sorted(riskler, key=lambda r: r["id"]):
-        if r["id"] in rotadaki or r["durum"] in izinli or not {r.get("baslangic"), r.get("bitis")} & dugumler:
-            continue
-        satirlar.append(f"{yol_gerekcesi(r)}; rotada kullanılmadı, {_kullanilamaz(r, rota.get('arac'))}.")
-    return satirlar
+    return [f"{yol_gerekcesi(r)}; {_kullanamaz(arac)}, rotada kullanılmadı."
+            for r in sorted(riskler, key=lambda r: r["id"])
+            if r["id"] not in rotadaki and r["durum"] not in izinli and {r.get("baslangic"), r.get("bitis")} & dugumler]
 
 
 def _kopuk_bolge(rota: dict, riskler: list[dict]) -> list[str]:
-    """ULAŞILAMAZ: kaynaktan bu araçla ulaşılabilen yerleşimler ve onları çevreden ayıran yollar.
+    """ULAŞILAMAZ: kaynaktan bu araçla ulaşılabilen yerleşimleri çevreden ayıran yollar.
 
-    Sınırdaki yolların hepsi bu araçla kullanılamaz (kullanılabilseydi öbür uçları da ulaşılırdı);
-    yazılan her şey risk kayıtlarının kendisidir.
+    Sınırdaki her yol bu araçla kullanılamaz (kullanılabilseydi öbür ucu da ulaşılabilir olurdu);
+    yazılan her şey risk kayıtlarının kendisidir. Kaynağa bağlı olmayan sınır yolu için iki ucu
+    da yazılır.
     """
     arac, kaynak = rota.get("arac"), rota.get("kaynak")
     izinli = KULLANILABILIR.get(arac)
-    kaynak_ad = rota.get("kaynak_ad") or kaynak
-    bagli = [r for r in riskler if kaynak in (r.get("baslangic"), r.get("bitis"))]
-    if izinli is None or not bagli:
+    if izinli is None or not any(kaynak in (r.get("baslangic"), r.get("bitis")) for r in riskler):
         return ["Yol risk kayıtları eksik; ULAŞILAMAZ sonucunun nedeni bu verilerden açıklanamıyor."]
     komsu: dict[str, set[str]] = {}
     for r in riskler:
@@ -150,18 +138,21 @@ def _kopuk_bolge(rota: dict, riskler: list[dict]) -> list[str]:
             if diger not in ulasilan:
                 ulasilan.add(diger)
                 kuyruk.append(diger)
-    sinir = sorted((r for r in riskler if (r.get("baslangic") in ulasilan) != (r.get("bitis") in ulasilan)),
-                   key=lambda r: r["id"])
-    if len(ulasilan) == 1:
-        satirlar = [f"{kaynak_ad} çıkışlı yolların hiçbiri {ARAC[arac]} ile kullanılamıyor."]
-    else:
-        satirlar = [f"{ARAC[arac]} ile {kaynak_ad} çıkışlı ulaşılabilen yerleşimler: {', '.join(sorted(ulasilan))}; "
-                    "buralardan çıkan yolların hiçbiri bu araçla kullanılamıyor."]
-    return satirlar + [f"{yol_gerekcesi(r)}; {_kullanilamaz(r, arac)}." for r in sinir]
+    satirlar = []
+    for r in sorted(riskler, key=lambda r: r["id"]):
+        uclar = (r.get("baslangic"), r.get("bitis"))
+        if (uclar[0] in ulasilan) == (uclar[1] in ulasilan):
+            continue
+        satir = f"{yol_gerekcesi(r)}; {_kullanamaz(arac)}"
+        if kaynak not in uclar:
+            ic, dis = uclar if uclar[0] in ulasilan else uclar[::-1]
+            satir += f"; {rota.get('kaynak_ad') or kaynak} çıkışlı ulaşılabilen bölgenin sınırında ({ic} → {dis})"
+        satirlar.append(satir + ".")
+    return satirlar
 
 
-def _kullanilamaz(r: dict, arac: str) -> str:
-    return "kapalı yoldan hiçbir araç geçmez" if r["durum"] == "kapali" else f"{ARAC[arac]} riskli yoldan geçmez"
+def _kullanamaz(arac: str) -> str:
+    return f"{ARAC_KISA[arac]} kullanamaz"
 
 
 def _skor_metni(r: dict) -> str:
@@ -221,6 +212,7 @@ _GENEL_KELIME = {"En", "Bir", "Hiçbir", "Bu", "O", "Şu", "Yakın", "Uygun", "H
 _ARAC_KELIMESI = {"standart": re.compile(r"\bstandart\b", re.IGNORECASE),
                   "4x4": re.compile(r"\b(4x4|ambulans)", re.IGNORECASE)}
 _ULASILAMAZ = re.compile(r"ulaşılamaz|ulaşılamıyor|ulaşılamadı|ulaşılabilir hastane yok", re.IGNORECASE)
+_ULASILIR = re.compile(r"\b(ulaşılır|ulaşır|ulaşabilir|varılır|varır)\b", re.IGNORECASE)
 # Türü belli sayılar: (desen, sayının grubu, yolun hangi bilgisine ait olduğu). Sıra önemli:
 # km/sa, km'den; etken puanı, düz puandan önce gelir.
 _OLCULER = [
@@ -261,8 +253,8 @@ def gerekce_dogrula(cumleler: list[str], rota: dict, riskler: list[dict]) -> lis
         anilmayan = [y for y in rota_yollari if not re.search(rf"\b{y}\b", metin)]
         if anilmayan:
             sorunlar.append(f"rotadaki yol anılmamış: {', '.join(anilmayan)}")
-    elif not _ULASILAMAZ.search(metin):
-        sorunlar.append("ULAŞILAMAZ sonucu yazılmamış")
+    elif _ULASILIR.search(metin):
+        sorunlar.append("ULAŞILAMAZ iken ulaşılır deniyor")
     for diger, desen in _ARAC_KELIMESI.items():
         if rota.get("arac") in _ARAC_KELIMESI and diger != rota.get("arac") and desen.search(metin):
             sorunlar.append(f"doğrulanamayan araç iddiası: {desen.search(metin).group()}")

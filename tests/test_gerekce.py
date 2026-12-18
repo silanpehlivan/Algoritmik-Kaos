@@ -70,9 +70,8 @@ def test_riskli_yol_skoru_ve_cekirdegin_maliyetiyle_aciklanir():
             "adimlar": [{"id": "Y29", "durum": "riskli", "uzunluk_km": 9.0, "maliyet": 13.5, "nereden": "K15", "nereye": "K14"},
                         {"id": "Y28", "durum": "acik", "uzunluk_km": 6.0, "maliyet": 6.0, "nereden": "K14", "nereye": "GUR"}]}
     assert gerekce_yaz(rota, [y29, y28]) == [
-        "Saat 07:00: Bozdağ çıkışlı rota Güroymak hastanesine Y29 → Y28 üzerinden gider; toplam maliyet 19,5 (çekirdek hesabı).",
-        "Rotada Y29 riskli (skor 3: yol tipi stabilize +1, kar 23 cm +1, rakım 1840 m +1); 9 km, maliyet 13,5.",
-        "Rotada Y28 açık (skor 1: kar 23 cm +1); 6 km, maliyet 6.",
+        "Y29 riskli (skor 3: yol tipi stabilize +1, kar 23 cm +1, rakım 1840 m +1); rotada 9 km, maliyet 13,5.",
+        "Y28 açık (skor 1: kar 23 cm +1); rotada 6 km, maliyet 6.",
     ]
 
 
@@ -125,13 +124,14 @@ def test_elle_kapatilan_yol_hava_nedeniyle_degil_diye_aciklanir():
 def test_hem_elle_hem_havaya_gore_kapali_iki_neden_birlikte():
     r = yol("Y11", "kapali", 6, {"kar": 3, "yol_tipi": 1, "rakim": 1, "buzlanma": 1}, hesap="kapali", manuel="kapali",
             hava={"kar_cm": 52, "ruzgar_kmh": 30, "sicaklik_c": -14}, rakim=1950, tip="stabilize")
-    assert yol_gerekcesi(r).startswith("Y11 kapalı: elle kapatıldı, havaya göre de kapalı (skor 6: kar 52 cm +3")
+    assert yol_gerekcesi(r) == ("Y11 kapalı (skor 6: kar 52 cm +3, yol tipi stabilize +1, rakım 1950 m +1, "
+                                "buzlanma -14 °C +1); hem havaya göre hem elle kapalı")
 
 
 @pytest.mark.parametrize("hesap, durum, beklenen", [
     ("acik", "riskli", "Y16 riskli: hava nedeniyle değil, elle riskli işaretlendiği için (havaya göre hesaplanan durum açık, skor 2"),
     ("riskli", "riskli", "Y16 riskli (skor 2"),
-    ("kapali", "kapali", "Y16 kapalı (skor 2"),
+    ("kapali", "kapali", "Y16 kapalı (skor 2"),  # elle riskli, havaya göre kapalı: son durum kapalı
 ])
 def test_elle_riskli_yol(hesap, durum, beklenen):
     metin = yol_gerekcesi(yol("Y16", durum, 2, {"kar": 1, "yol_tipi": 1}, hesap=hesap, manuel="riskli"))
@@ -149,8 +149,7 @@ def test_elle_kapatilan_komsu_yol_rotada_kullanilmadi_diye_yazilir(cekirdek):
         assert "Y18" not in rota["yollar"]
         satir = next(s for s in gerekce_yaz(rota, riskler) if s.startswith("Y18"))
         assert satir == (f"Y18 kapalı: hava nedeniyle değil, elle kapatıldığı için (havaya göre hesaplanan durum açık, "
-                         f"skor {y18['skor']}: yol tipi stabilize +1, kar 24 cm +1); rotada kullanılmadı, "
-                         "kapalı yoldan hiçbir araç geçmez.")
+                         f"skor {y18['skor']}: yol tipi stabilize +1, kar 24 cm +1); 4x4 kullanamaz, rotada kullanılmadı.")
     finally:
         aktar(cekirdek_main.conn, veri_klasoru())
 
@@ -162,35 +161,47 @@ def test_rota_maliyeti_ve_cekirdek_verisi_degismez(cekirdek):
     once = copy.deepcopy((rota, riskler))
     satirlar = gerekce_yaz(rota, riskler)
     assert (rota, riskler) == once
-    assert "toplam maliyet 19,5" in satirlar[0] and rota["maliyet"] == 19.5
-    for adim in rota["adimlar"]:
+    assert rota["maliyet"] == 19.5 == sum(a["maliyet"] for a in rota["adimlar"])
+    for adim, satir in zip(rota["adimlar"], satirlar[:len(rota["adimlar"])], strict=True):  # rota sırasıyla
         maliyet = f"{adim['maliyet']:g}".replace(".", ",")
-        assert any(s.startswith(f"Rotada {adim['id']} ") and s.endswith(f"maliyet {maliyet}.") for s in satirlar)
+        assert satir.startswith(f"{adim['id']} ") and satir.endswith(f"maliyet {maliyet}.")
 
 
 def test_kesirli_maliyet_yuvarlanmaz():
     rota = {"kaynak": "K01", "kaynak_ad": "A", "arac": "4x4", "saat": "10:00", "sonuc": "ULAŞILDI", "hedef": "M",
             "hedef_ad": "Bitlis Merkez", "maliyet": 12.25, "yollar": ["Y01"],
             "adimlar": [{"id": "Y01", "durum": "riskli", "uzunluk_km": 8.5, "maliyet": 12.25, "nereden": "K01", "nereye": "M"}]}
-    satirlar = gerekce_yaz(rota, [yol("Y01", "riskli", 3, {"kar": 2, "yol_tipi": 1}, bit="M")])
-    assert "toplam maliyet 12,25" in satirlar[0] and satirlar[1].endswith("8,5 km, maliyet 12,25.")
+    y01 = yol("Y01", "riskli", 3, {"kar": 2, "yol_tipi": 1}, bit="M", hava={"kar_cm": 32, "ruzgar_kmh": 10, "sicaklik_c": -3})
+    assert gerekce_yaz(rota, [y01]) == ["Y01 riskli (skor 3: kar 32 cm +2, yol tipi asfalt +1); rotada 8,5 km, maliyet 12,25."]
 
 
 def test_ulasilamaz_korunur_ve_neden_risk_kayitlarindan_yazilir(cekirdek):
     rota, riskler = veri(cekirdek, "K06", "4x4", "03")
     assert rota["sonuc"] == "ULAŞILAMAZ"
     satirlar = gerekce_yaz(rota, riskler)
-    assert satirlar[0] == "Saat 03:00: Taşlıyamaç çıkışlı 4x4 / ambulans için ulaşılabilir hastane yok (çekirdek sonucu: ULAŞILAMAZ)."
-    assert satirlar[1] == "Taşlıyamaç çıkışlı yolların hiçbiri 4x4 / ambulans ile kullanılamıyor."
     kaynaktan = sorted(r["id"] for r in riskler if "K06" in (r["baslangic"], r["bitis"]))
-    assert [s.split()[0] for s in satirlar[2:]] == kaynaktan
-    assert all(s.endswith("kapalı yoldan hiçbir araç geçmez.") for s in satirlar[2:])
-    assert not any("hastanesine" in s or "üzerinden" in s for s in satirlar)
+    assert [s.split()[0] for s in satirlar] == kaynaktan == ["Y18", "Y19"]
+    kayit = {r["id"]: r for r in riskler}
+    for s in satirlar:
+        assert s.startswith(f"{s.split()[0]} kapalı (skor {kayit[s.split()[0]]['skor']}") and s.endswith("4x4 kullanamaz.")
+    assert not any("hastane" in s or "üzerinden" in s or "maliyet" in s for s in satirlar)
+
+
+def test_ulasilamaz_bolge_sinirindaki_yolun_iki_ucu_yazilir():
+    """Kaynaktan bir yerleşime gidilebiliyor ama oradan öteye gidilemiyorsa sınır yolu da yazılır."""
+    riskler = [yol("Y01", "acik", 1, {"kar": 1}, bas="K01", bit="K02"),
+               yol("Y02", "kapali", 5, {"kar": 3, "yol_tipi": 2}, tip="toprak", bas="K02", bit="H1",
+                   hava={"kar_cm": 55, "ruzgar_kmh": 10, "sicaklik_c": -3})]
+    rota = {"kaynak": "K01", "kaynak_ad": "Köy", "arac": "standart", "saat": "10:00", "sonuc": "ULAŞILAMAZ",
+            "hedef": None, "hedef_ad": None, "maliyet": None, "yollar": [], "adimlar": []}
+    assert gerekce_yaz(rota, riskler) == [
+        "Y02 kapalı (skor 5: kar 55 cm +3, yol tipi toprak +2); standart araç kullanamaz; "
+        "Köy çıkışlı ulaşılabilen bölgenin sınırında (K02 → H1)."]
 
 
 def test_ulasilamaz_ve_risk_kaydi_yoksa_bu_acikca_soylenir(cekirdek):
     rota, _ = veri(cekirdek, "K06", "4x4", "03")
-    assert gerekce_yaz(rota, [])[1] == "Yol risk kayıtları eksik; ULAŞILAMAZ sonucunun nedeni bu verilerden açıklanamıyor."
+    assert gerekce_yaz(rota, []) == ["Yol risk kayıtları eksik; ULAŞILAMAZ sonucunun nedeni bu verilerden açıklanamıyor."]
 
 
 def test_bilinmeyen_yol_uretilmez(cekirdek):
@@ -203,22 +214,22 @@ def test_bilinmeyen_yol_uretilmez(cekirdek):
 def test_risk_kaydi_gelmeyen_rota_yolu_icin_sayi_uydurulmaz(cekirdek):
     rota, riskler = veri(cekirdek, "K06", "4x4", "10")
     satirlar = gerekce_yaz(rota, [r for r in riskler if r["id"] != "Y18"])
-    assert satirlar[1] == ("Rotada Y18 açık (10 km, maliyet 10); bu yolun risk kaydı alınamadı, "
+    assert satirlar[0] == ("Y18 açık; rotada 10 km, maliyet 10; bu yolun risk kaydı alınamadı, "
                            "skoru ve etkenleri açıklanamıyor.")
 
 
 def test_hastane_baslangictaysa(cekirdek):
     rota, riskler = veri(cekirdek, "MUT", "standart", "10")
     assert gerekce_yaz(rota, riskler) == [
-        "Saat 10:00: hastane başlangıç yerleşiminde (Mutki); yola çıkmak gerekmiyor, toplam maliyet 0."]
+        "Hastane başlangıç yerleşiminde (Mutki); yola çıkmak gerekmiyor, toplam maliyet 0."]
 
 
 def test_gerekce_tekrarsiz_ve_sirali(cekirdek):
     rota, riskler = veri(cekirdek, "K15", "standart", "07")
     satirlar = gerekce_yaz(rota, riskler + riskler)  # aynı kayıt iki kez gelse de
     assert len(satirlar) == len(set(satirlar))
-    yollar = [s.split()[0] for s in satirlar[2:]]
-    assert yollar == sorted(yollar)
+    yollar = [s.split()[0] for s in satirlar]
+    assert yollar == sorted(yollar) == ["Y29", "Y30"]
 
 
 # ---------- 10-11: yapay zekâ ----------
@@ -227,7 +238,7 @@ def test_yapay_zeka_anahtari_olmadan_calisir(cekirdek, monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     rota, riskler = veri(cekirdek, "K06", "4x4", "10")
     assert gerekce_yaz(rota, riskler) == sablon_gerekce(rota, riskler)
-    assert gerekce_yaz(rota, riskler)[0].startswith("Saat 10:00: Taşlıyamaç çıkışlı rota Mutki hastanesine")
+    assert gerekce_yaz(rota, riskler)[0].startswith("Y18 açık (skor 2: yol tipi stabilize +1, kar 24 cm +1); rotada 10 km")
 
 
 DOGRU = ["Ambulans Mutki hastanesine Y18 ve Y17 üzerinden gider, toplam maliyet 17.",
@@ -276,14 +287,19 @@ def test_tutarsiz_yapay_zeka_metni_sablona_doner(cekirdek, yapay_zeka, sorun):
 
 def test_ulasilamaz_icin_dogru_yapay_zeka_metni_kullanilir(cekirdek):
     rota, riskler = veri(cekirdek, "K06", "4x4", "03")
+    kayit = {r["id"]: r for r in riskler}
+    y18, y19 = kayit["Y18"], kayit["Y19"]
     metin = ["Saat 03:00'te Taşlıyamaç'tan ambulans için ulaşılabilir hastane yok.",
-             "Y18 kapalı (skor 5: kar 36 cm +2).", "Y19 kapalı (skor 7)."]
+             f"Y18 kapalı (skor {y18['skor']}: kar {y18['hava']['kar_cm']:g} cm +{y18['etkenler']['kar']}).",
+             f"Y19 kapalı (skor {y19['skor']})."]
     assert gerekce_yaz(rota, riskler, yazici=lambda *_: metin) == metin
 
 
-def test_ulasilamaz_sonucunu_soylemeyen_metin_sablona_doner(cekirdek):
+def test_ulasilamazken_ulasilir_diyen_metin_sablona_doner(cekirdek):
     rota, riskler = veri(cekirdek, "K06", "4x4", "03")
-    assert "ULAŞILAMAZ sonucu yazılmamış" in gerekce_dogrula(["Y18 kapalı (skor 5)."], rota, riskler)
+    metin = ["Ambulans yine de ulaşır.", f"Y18 kapalı (skor {next(r for r in riskler if r['id'] == 'Y18')['skor']})."]
+    assert "ULAŞILAMAZ iken ulaşılır deniyor" in gerekce_dogrula(metin, rota, riskler)
+    assert gerekce_yaz(rota, riskler, yazici=lambda *_: metin) == sablon_gerekce(rota, riskler)
 
 
 def test_ulasilamazken_rota_uyduran_metin_sablona_doner(cekirdek):
