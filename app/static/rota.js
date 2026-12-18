@@ -17,7 +17,6 @@ const Rota = (() => {
   let bekliyor = false;
   let hata = null;
   let sonIstek = 0; // geç gelen eski yanıt yenisinin üzerine yazmasın
-  let kalkis = null; // /api/kalkis-saati yanıtı: aynı başlangıç ve araçla gün boyu 24 saat
 
   const ulasildi = (r) => r.sonuc === "ULAŞILDI";
   const adimAdi = (a) => `${yerAdi(a.nereden)} – ${yerAdi(a.nereye)}`;
@@ -32,7 +31,6 @@ const Rota = (() => {
       istek = yeniIstek;
       Ses.durdur(panel);
       Ses.durdur(metinPanel);
-      kalkisGetir();
     }
     if (!istek) return;
     const no = ++sonIstek;
@@ -66,48 +64,6 @@ const Rota = (() => {
       ? `Rota hazır: ${yerAdi(yanit.kaynak)} – ${yerAdi(yanit.hedef)}, ${olcu(mesafe(yanit))} kilometre.` : BULUNAMADI);
   }
 
-  // Ek geliştirme: en güvenli kalkış saati. Saatten bağımsızdır (24 saatin hepsi), bu yüzden yalnızca
-  // başlangıç, araç ya da bir yolun elle verilen durumu değişince yeniden alınır.
-  async function kalkisGetir() {
-    const bu = istek;
-    kalkis = null;
-    if (!bu) return;
-    const yanit = await api("/kalkis-saati?" + new URLSearchParams(bu)).catch(() => null);
-    if (bu !== istek) return; // bu arada başka bir rota istendi
-    kalkis = yanit;
-    ciz();
-  }
-
-  function kalkisKutusu() {
-    if (!kalkis) return el("p", { className: "soluk", textContent: "Kalkış saati önerisi hesaplanıyor…" });
-    const ozel = (x) => [x.saat === kalkis.en_erken?.saat && "en erken", x.saat === kalkis.en_ucuz?.saat && "en ucuz"]
-      .filter(Boolean).join(", ");
-    const serit = el("div", { className: "kalkis-saatleri" }, ...kalkis.saatler.map((x) => {
-      const var_ = x.sonuc === "ULAŞILDI";
-      const aciklama = `${x.saat}: ${var_ ? `${yerAdi(x.hedef)}, maliyet ${sayi(x.maliyet)}` : "ulaşılamaz"}`
-        + (ozel(x) ? ` (${ozel(x)})` : "");
-      const dugme = el("button", {
-        type: "button",
-        className: ["kalkis-saat", var_ ? "var" : "yok", ozel(x) && "onerilen", x.saat === sonuc?.saat && "secili"]
-          .filter(Boolean).join(" "),
-        textContent: x.saat.slice(0, 2) + (var_ ? "" : " ✕"),
-        title: aciklama,
-        onclick: () => Saat.sec(x.saat),
-      });
-      dugme.setAttribute("aria-label", aciklama);
-      if (x.saat === sonuc?.saat) dugme.setAttribute("aria-current", "true");
-      return dugme;
-    }));
-    const kutu = el("section", { className: "kalkis" },
-      el("h3", { textContent: "En güvenli kalkış saati" }),
-      el("p", { className: "kalkis-oneri", textContent: kalkis.oneri }),
-      serit,
-      el("p", { className: "soluk", textContent:
-        `Gün içinde ${kalkis.ulasilabilir_saat} saatte ulaşım var. Bir saate tıklayınca harita ve rota o saate geçer.` }));
-    kutu.setAttribute("aria-label", "En güvenli kalkış saati");
-    return kutu;
-  }
-
   function temizleEkran() {
     sonuc = null;
     Harita.rotaTemizle();
@@ -115,7 +71,7 @@ const Rota = (() => {
 
   function temizle() {
     sonIstek++; // yoldaki yanıt temizlenen rotayı geri getirmesin
-    istek = hata = kalkis = null;
+    istek = hata = null;
     bekliyor = false;
     Ses.durdur(panel);
     Ses.durdur(metinPanel);
@@ -192,7 +148,7 @@ const Rota = (() => {
 
   function ciz() {
     odagiKoru(panel, () => yerindeYenile(panel, !istek ? [] : !sonuc ? [durumSatiri()] : [
-      durumSatiri(), ayrinti(sonuc), kalkisKutusu(), sesDenetimi(),
+      durumSatiri(), ayrinti(sonuc), sesDenetimi(),
       el("div", { className: "rota-islem" },
         el("button", { type: "button", className: "ikincil", textContent: "Haritada göster", onclick: Harita.rotayaGit }),
         el("button", { type: "button", className: "ikincil", textContent: "Rotayı temizle", onclick: temizle })),
@@ -241,10 +197,7 @@ const Rota = (() => {
     saatiYaz();
     hesapla();
   });
-  document.addEventListener("yol-degisti", () => {
-    kalkisGetir();
-    hesapla();
-  });
+  document.addEventListener("yol-degisti", () => hesapla());
 
   // uygulama.js her yenilemede çağırır. degisti: başka bir yetkili bir yolun durumunu değiştirdi.
   // Değişiklik yoksa yalnızca hata vermiş hesap yeniden denenir.
