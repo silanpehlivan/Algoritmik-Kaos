@@ -9,6 +9,9 @@ yoksa en son alınan kayıt. `hava_verisi` o zaman "son bilinen (10:00 verisi)" 
 ait olduğu saat değiştirilmez. Önbellek boşsa HavaAlinamadi yükselir (ajan 503 döner, çökmez):
 hava, risk ya da rota uydurulmaz.
 
+Kesintide loglanan adımlar: hava_kesintisi (istenen saat, hata türü), ardından
+son_bilinen_hava_kullanildi (kaynak saat, alınma zamanı) ya da hava_yedegi_yok.
+
 Riski ve rotayı çekirdek bu kayıtlarla yeniden hesaplar (ajan risk hesaplamaz):
     cekirdek.riskler(saat, hava_kayitlari=kayitlar)
     cekirdek.rota(kaynak, arac, saat, hava_kayitlari=kayitlar)
@@ -97,9 +100,8 @@ def hava_al(cekirdek: CekirdekIstemcisi, saat: str | int, *,
         onbellek.kaydet(s, kayitlar)
     except (HavaAlinamadi, GecersizHavaVerisi) as hata:
         return _son_bilinen(cekirdek, onbellek, s, hata)
-    # "hava_alindi" adımını akış (ajan/akis.py) yazar; burada yalnızca önbelleğe alındığı loglanır.
-    cekirdek.gunluk.adim("hava_yedege_alindi", istenen_saat=f"{s:02d}:00", kaynak_saat=f"{s:02d}:00",
-                         kayit_sayisi=len(kayitlar))
+    # Başarılı alımda ayrı adım yazılmaz: çağrı `arac_cagrisi`, sonucu akışın (ajan/akis.py)
+    # `hava_alindi` adımında görünür. Ayrı adım yalnızca kesintide yazılır.
     return kayitlar, GUNCEL
 
 
