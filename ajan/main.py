@@ -11,6 +11,8 @@ paylaşılan anahtarla çağırır (ajan/cekirdek.py). Hiçbir hatada çökmez: 
 
 Yerelde: CEKIRDEK_URL=http://localhost:8000 SERVIS_ANAHTARI=... uvicorn ajan.main:app --port 8001
 """
+import threading
+import time
 from contextlib import asynccontextmanager
 
 import httpx
@@ -20,15 +22,36 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from ajan import akis
+from ajan import akis, hava_yedegi
 from ajan.ayarlar import ayarlari_oku
 from ajan.cekirdek import CekirdekIstemcisi
 from ajan.gunluk import AdimGunlugu, istek_adimlari, son_istekler
-from ajan.hatalar import AjanHatasi
+from ajan.hatalar import AjanHatasi, HavaAlinamadi
 
 ORNEK_SORU = "Saat 10:00'da Taşlıyamaç'tan ambulans çıkarsa hangi hastaneye gider, hangi yoldan?"
 
 _http = httpx.Client()
+
+
+def havayi_onceden_al(http: httpx.Client, *, deneme: int = 60, bekleme_sn: float = 2.0) -> list[int]:
+    """İster 3.5: açılışta her saatin havasını önbelleğe alır; hava kaynağı ilk sorudan önce
+    kesilse de ajan son bilinen veriyle cevap verir. Kaynak ajandan geç açılırsa bir süre yeniden
+    dener; hiç ulaşamazsa yalnızca loglar (ajan yine çalışır, ilk soruda kaynağı yeniden dener).
+    """
+    gunluk = AdimGunlugu("hava_onbellegi")
+    for _ in range(deneme):
+        try:
+            saatler = hava_yedegi.onbellegi_doldur(CekirdekIstemcisi(ayarlari_oku(), gunluk, http))
+        except HavaAlinamadi:
+            time.sleep(bekleme_sn)
+            continue
+        except Exception as e:  # açılıştaki bu hazırlık ajanı hiçbir hatada durdurmaz
+            gunluk.adim("hava_onbellegi_hatasi", hata=type(e).__name__, mesaj=str(e))
+            return []
+        gunluk.adim("hava_onbellegi_dolduruldu", yeni_saat=len(saatler))
+        return saatler
+    gunluk.adim("hava_onbellegi_doldurulamadi", deneme=deneme)
+    return []
 
 
 @asynccontextmanager
@@ -37,6 +60,7 @@ async def _yasam_dongusu(_: FastAPI):
     AdimGunlugu("baslangic").adim(
         "servis_basladi", cekirdek_url=ayarlar.cekirdek_url, hava_url=ayarlar.hava_url,
         servis_anahtari="tanimli" if ayarlar.servis_anahtari else "yok")
+    threading.Thread(target=havayi_onceden_al, args=(_http,), name="hava_onbellegi", daemon=True).start()
     yield
 
 
