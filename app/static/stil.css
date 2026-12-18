@@ -217,8 +217,10 @@ dt { color: var(--soluk); } dd { margin: 0; overflow-wrap: anywhere; }
 #ozet strong { font-size: 1.1rem; }
 #ozet li:empty { display: none; }
 #ozet li.ozet-saat { border-style: dashed; background: none; }
-#ozet { min-width: 0; }
-#ozet li { min-width: 0; max-width: 100%; flex-wrap: wrap; overflow-wrap: anywhere; }
+#ozet { min-width: min(100%, 26rem); } /* sığmazsa daralmak yerine alt satıra geçer */
+#ozet li { max-width: 100%; flex-wrap: wrap; }
+.dar #ozet { min-width: 0; }
+.dar #ozet li { min-width: 0; overflow-wrap: anywhere; }
 #ozet .ozet-s1 { border-color: #ffffff70; }
 #ozet .ozet-s1 small { display: inline; color: #c3d9ec; font-size: .8rem; }
 .kontrast #ozet li { border-color: #fff; background: none; }

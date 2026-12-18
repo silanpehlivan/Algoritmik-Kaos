@@ -15,6 +15,9 @@ const Harita = (() => {
     zoomControl: false, zoomSnap: 0.25, zoomAnimation: hareketli, fadeAnimation: hareketli, markerZoomAnimation: hareketli,
   }).setView([38.5, 42.3], 9);
   L.control.zoom({ zoomInTitle: "Yakınlaştır", zoomOutTitle: "Uzaklaştır" }).addTo(harita);
+  // Üst paneldeki özet kartları ya da haritanın altındaki açıklama şeridi yükseklik değiştirince
+  // harita kutusu küçülür ya da büyür; Leaflet yalnızca pencere boyutunu izlediği için burada yeniden ölçülür.
+  if (window.ResizeObserver) new ResizeObserver(() => harita.invalidateSize({ animate: false })).observe(harita.getContainer());
   const yolKatmani = L.layerGroup().addTo(harita);
   const yerlesimKatmani = L.layerGroup().addTo(harita);
   // Rota bandı yolların altında, uç ve sıra işaretleri yerleşimlerin üstünde durur (yollar 400, yerleşimler 600).
