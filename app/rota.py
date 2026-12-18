@@ -175,3 +175,13 @@ def kalkis_onerisi_metni(s: dict) -> str:
     if u["saat"] != e["saat"]:
         metin += f" En ucuz saat {u['saat']} ({u['hedef_ad']}, maliyet {_sayi(u['maliyet'])})."
     return metin
+
+
+def erisim_haritasi(conn, arac: str, saat: str | int) -> list[dict]:
+    """Ek geliştirme: ısı haritası. Seçilen saatte her yerleşimin en yakın hastaneye rotası.
+
+    Her yerleşim için `rota` çağrılır (Dijkstra); ısı haritası rengi bu maliyetten gelir.
+    Hastaneli yerleşimin maliyeti 0'dır, ulaşılamayan yerleşimde maliyet None.
+    """
+    return [{k: r[k] for k in ("kaynak", "kaynak_ad", "sonuc", "hedef", "hedef_ad", "maliyet")}
+            for r in (rota(conn, y["id"], arac, saat) for y in depo.yerlesimler(conn))]

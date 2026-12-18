@@ -415,6 +415,10 @@ Ana ekranda harita panelinin varsayılan görünümü **3D Harita**'dır; "Görs
 
 3D görünüm internet ister; kütüphane ya da yükseklik verisi gelmezse uyarı gösterir. Hastane rotası 2D haritada çizilir: "Haritada göster" düğmesi Görsel Harita'ya geçer. 2D harita 3D'ye bağlı değildir, internetsiz de çalışır.
 
+### Isı haritası
+
+3D haritada köy noktaları, seçilen saatte 4x4 ile en yakın hastaneye maliyetine göre renklenir: yeşil ≤15, sarı ≤30, turuncu ≤45, kırmızı 45+, gri ✕ ulaşılamaz. Hangi köyün o saatte tehlikede olduğu tek bakışta görülür; saat değişince renkler de değişir. Veri `GET /api/erisim-haritasi?saat=05&arac=4x4` (`app/rota.py` `erisim_haritasi()`: her yerleşim için Dijkstra rotası). Test: `tests/test_isi_haritasi.py`.
+
 ## S5: Kirli veri
 
 İçe aktarma kayıtları veritabanına yazmadan önce `app/dogrulama.py` `dogrula()` ile denetler. Bozuk kayıt atlanır ve raporlanır; sağlam kayıtlar aktarılır, sistem çökmez.
@@ -490,3 +494,4 @@ Her isterin kodda nerede olduğu. Üç modül tek projedir; modüller ayrı klas
 |---|---|---|---|
 | E1 | En güvenli kalkış saati | `GET /api/kalkis-saati`, `app/rota.py` `kalkis_saatleri()`, Hastane Rotası ekranında 24 saatlik şerit (`app/static/rota.js`) | Tamam |
 | E2 | 3D arazi haritası | Ana ekranda harita panelinin varsayılan görünümü (`app/static/index.html` `#uc-harita`, saat eşlemesi `app/static/erisim.js`); tam ekran `/3d`, `app/static/uc-boyut.html` (MapLibre GL, açık yükseklik verisi) | Tamam |
+| E3 | Isı haritası: köyler hastaneye maliyetine göre renkli | `GET /api/erisim-haritasi`, `app/rota.py` `erisim_haritasi()`; 3D haritada `app/static/uc-boyut.html` `isiHaritasi()` | Tamam |

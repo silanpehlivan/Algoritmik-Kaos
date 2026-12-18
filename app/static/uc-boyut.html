@@ -21,6 +21,10 @@
     a { color: #1d5c9c; }
     .yer { width: 12px; height: 12px; border: 2px solid #fff; border-radius: 50%; background: #10294a; box-shadow: 0 0 3px #000; cursor: pointer; }
     .yer.hastane { width: 16px; height: 16px; background: #1a4fd6; }
+    /* Ek geliştirme: ısı haritası. Köy, 4x4 ile en yakın hastaneye maliyetine göre renklenir. */
+    .yer.koy { width: 15px; height: 15px; display: grid; place-items: center; color: #fff; font: 700 10px/1 system-ui; }
+    .isi span { display: inline-block; margin-right: .45rem; font-size: .78rem; }
+    .isi i { display: inline-block; width: .8rem; height: .8rem; margin-right: .2rem; border-radius: 50%; vertical-align: -1px; }
     /* Ana sayfaya gömülü (?gomulu=1): saat ana sayfadaki seçiciden gelir, panel küçülür. */
     .gomulu .tam { display: none; }
     .gomulu .panel { top: auto; bottom: 1.6rem; padding: .4rem .7rem; }
@@ -38,6 +42,10 @@
       <span><i style="border-color:#d02c2c;border-top-style:dotted"></i>kapalı</span>
     </p>
     <p class="tam">Sağ tık ya da Ctrl + sürükle: döndür ve eğ. <a href="/">2D haritaya dön</a></p>
+    <p class="isi" aria-label="Isı haritası: köyden en yakın hastaneye 4x4 maliyeti">
+      <strong style="font-size:.78rem">Hastaneye (4x4):</strong>
+      <span><i style="background:#1f8a4c"></i>≤15</span><span><i style="background:#c9a800"></i>≤30</span><span><i style="background:#e07b00"></i>≤45</span><span><i style="background:#d02c2c"></i>45+</span><span><i style="background:#6b6b6b"></i>✕ ulaşılamaz</span>
+    </p>
     <p id="durum" role="status"></p>
   </div>
 
@@ -93,6 +101,22 @@
 
       let yerler = new Map();
       let yollar = [];
+      const isaretler = new Map(); // yerleşim id -> nokta öğesi (ısı haritası rengi için)
+      // Maliyet eşikleri (ağırlıklı km): renk + ✕ işareti; renk tek başına bilgi taşımaz.
+      const isiRengi = (m) => m === null ? "#6b6b6b" : m <= 15 ? "#1f8a4c" : m <= 30 ? "#c9a800" : m <= 45 ? "#e07b00" : "#d02c2c";
+
+      // Isı haritası: seçilen saatte her köyün en yakın hastaneye maliyeti (/api/erisim-haritasi, Dijkstra).
+      async function isiHaritasi() {
+        const liste = await getir("/api/erisim-haritasi?arac=4x4&saat=" + secim.value);
+        for (const x of liste) {
+          const nokta = isaretler.get(x.kaynak);
+          if (!nokta || nokta.classList.contains("hastane")) continue;
+          nokta.style.background = isiRengi(x.maliyet);
+          nokta.textContent = x.maliyet === null ? "✕" : "";
+          nokta.title = `${x.kaynak_ad}: ` + (x.maliyet === null ? "hastaneye ulaşılamaz (4x4)"
+            : `${x.hedef_ad}, maliyet ${String(x.maliyet).replace(".", ",")} (4x4, ${secim.value}:00)`);
+        }
+      }
 
       async function yollariCiz() {
         durum.textContent = "Risk verisi alınıyor…";
@@ -127,6 +151,7 @@
             });
           }
         }
+        await isiHaritasi();
         const sayi = (d) => riskler.filter((r) => r.durum === d).length;
         durum.className = "";
         durum.textContent = `${secim.value}:00 · ${sayi("acik")} açık, ${sayi("riskli")} riskli, ${sayi("kapali")} kapalı yol.`;
@@ -139,10 +164,12 @@
           yollar = yolListesi;
           for (const y of yerListesi) {
             const nokta = document.createElement("div");
-            nokta.className = "yer" + (y.hastane ? " hastane" : "");
+            nokta.className = "yer" + (y.hastane ? " hastane" : " koy");
+            isaretler.set(y.id, nokta);
             nokta.title = `${y.ad} (${y.rakim_m} m)${y.hastane ? ", hastane" : ""}`;
             new maplibregl.Marker({ element: nokta }).setLngLat([y.lon, y.lat])
-              .setPopup(new maplibregl.Popup({ offset: 10 }).setText(nokta.title)).addTo(harita);
+              .setPopup(new maplibregl.Popup({ offset: 10 }).setText(nokta.title)).addTo(harita)
+              .getPopup().on("open", (o) => o.target.setText(nokta.title)); // ısı haritası metni saatle değişir
           }
           await yollariCiz();
         } catch (hata) {
