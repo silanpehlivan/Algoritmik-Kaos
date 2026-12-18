@@ -114,8 +114,9 @@ def test_guncel_hava_alinir():
     c = istemci(Ag())
     kayitlar, metin = hava_al(c, "10:00")
     assert (kayitlar, metin) == (gercek(10), GUNCEL)
-    assert adimlar(c)[-2:] == ["hava_alindi", "hava_yedege_alindi"]
-    assert adim(c, "hava_alindi")["kayit_sayisi"] == 7
+    assert adimlar(c)[-2:] == ["arac_cagrisi", "hava_yedege_alindi"]
+    a = adim(c, "hava_yedege_alindi")
+    assert (a["istenen_saat"], a["kaynak_saat"], a["kayit_sayisi"]) == ("10:00", "10:00", 7)
 
 
 def test_basarili_veri_onbellege_kaydedilir():

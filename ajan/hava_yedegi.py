@@ -97,8 +97,9 @@ def hava_al(cekirdek: CekirdekIstemcisi, saat: str | int, *,
         onbellek.kaydet(s, kayitlar)
     except (HavaAlinamadi, GecersizHavaVerisi) as hata:
         return _son_bilinen(cekirdek, onbellek, s, hata)
-    cekirdek.gunluk.adim("hava_alindi", istenen_saat=f"{s:02d}:00", kayit_sayisi=len(kayitlar))
-    cekirdek.gunluk.adim("hava_yedege_alindi", kaynak_saat=f"{s:02d}:00")
+    # "hava_alindi" adımını akış (ajan/akis.py) yazar; burada yalnızca önbelleğe alındığı loglanır.
+    cekirdek.gunluk.adim("hava_yedege_alindi", istenen_saat=f"{s:02d}:00", kaynak_saat=f"{s:02d}:00",
+                         kayit_sayisi=len(kayitlar))
     return kayitlar, GUNCEL
 
 
