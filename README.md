@@ -283,3 +283,51 @@ Ajanın her adımı stdout'a tek satır JSON olarak yazılır ve `GET /api/gunlu
 ```json
 {"zaman": "2027-01-15T07:00:00.120+00:00", "servis": "ajan", "istek_id": "3f2a9c1b", "adim": "arac_cagrisi", "sure_ms": 12.4, "arac": "rota", "metot": "POST", "url": "http://cekirdek:8000/ic/rota", "durum_kodu": 200, "cagri_ms": 8.1}
 ```
+
+## İster tablosu
+
+Her isterin kodda nerede olduğu. Üç modül tek projedir; modüller ayrı klasörlere bölünmedi. Ayrı klasör yalnızca Modül 3'teki iki servis için var: çekirdek servis `app/`, ajan servisi `ajan/`. Uç noktalar çekirdekte (port 8000) çalışır; `/api/sor` ve `/api/gunluk` ajandadır (port 8001). Durum sütunu bu tablonun yazıldığı andaki `dev` dalına göredir.
+
+### Modül 1
+
+| # | İster | Dosya / uç nokta | Durum |
+|---|---|---|---|
+| 1.1 | JSON verisi içe aktarılır, veritabanına yazılır | `app/seed.py` `aktar()` (`python -m app.seed`); şema `app/db.py` `SCHEMA`; veri `data/yerlesimler.json`, `data/yollar.json`; SQLite dosyası `kis_kalkani.db` | Tamam |
+| 1.2 | Yerleşim listesi: ilçe filtresi, rakım ve nüfus sıralaması | `GET /api/yerlesimler?ilce=Hizan&sirala=rakim&yon=desc` (`app/main.py` `yerlesim_listesi`; `sirala` `rakim` ya da `nufus`) | Tamam |
+| 1.3 | Yol listesi: durum, tip ve hava bölgesi filtresi | `GET /api/yollar?durum=riskli&tip=toprak&hava_bolgesi=Hizan` (`yol_listesi`) | Tamam |
+| 1.4 | Harita, yollar duruma göre renkli | Arayüz `GET /`; `app/static/harita.js` (`yerlesimleriCiz`, `yollariCiz`): açık yeşil, riskli turuncu, kapalı kırmızı | Tamam |
+| 1.5 | Durum elle değişir, her değişiklik geçmişe yazılır | `PATCH /api/yollar/{yol_id}/durum` (`yol_durumu_degistir`; okuma, yazma ve geçmiş kaydı `BEGIN IMMEDIATE` ile tek işlemde); `GET /api/yollar/{yol_id}/gecmis` (`yol_gecmisi`); tablo `yol_durum_gecmisi` (kim, ne zaman, eski, yeni, gerekçe); arayüzde `app/static/detay.js` `durumFormu` | Tamam |
+| 1.6 | Yerleşim detayı: bağlı yollar ve komşular | `GET /api/yerlesimler/{yerlesim_id}` (`yerlesim_detayi`); arayüzde `app/static/detay.js` | Tamam |
+| 1.7 | REST API, anlamlı hata kodları | `app/main.py`: olmayan yol ya da yerleşim 404, geçersiz durum 400, gövde `{"hata": ...}`; Swagger `/docs`; testler `tests/test_api.py`, `tests/test_swagger.py` | Tamam |
+| 1.8 | README | Bu dosya: Kurulum, Çalıştırma ve Testler bölümleri | Tamam |
+
+### Modül 2
+
+| # | İster | Dosya / uç nokta | Durum |
+|---|---|---|---|
+| 2.1 | `hava.json` bir uç noktadan sunulur | `GET /hava?ilce=Hizan&saat=05` (aynısı `GET /api/hava`); `app/hava.py` `hava_listesi`; veri `data/hava.json` | Tamam |
+| 2.2 | Risk motoru, manuel durum kuralları, 5 örnek | `app/risk.py` (`risk_skoru`, `skordan_durum`, `son_durum`, `tum_yollarin_riski`); `GET /api/risk?saat=07`, `GET /api/risk/{yol_id}?saat=07`; 5 örnek `tests/test_risk.py` | Tamam |
+| 2.3 | Rota: en yakın hastane, maliyet, yollar ya da ULAŞILAMAZ | `app/rota.py` (`en_yakin_hastane`: Dijkstra, `rota`); `GET /api/rota?kaynak=K06&arac=4x4&saat=07`; 2 örnek `tests/test_rota.py` | Tamam |
+| 2.4 | Haritada saat seçici | `app/static/saat.js` (`saat-degisti` olayı) → `app/static/uygulama.js` `yollariYenile` → `GET /api/risk?saat=HH` → `app/static/harita.js` `yollariCiz`; test `tests/arayuz/test_saat_secici.py` | Tamam |
+| 2.5 | Testler: risk için en az 3, rota için en az 2 | `tests/test_risk.py` (51 test), `tests/test_rota.py` (18 test); `python -m pytest -q` | Tamam |
+| 2.6 | Git: `main` + `dev` + feature dalları, PR ile birleştirme | Dallar `main`, `dev`, `feature/*`; işler PR ile `dev`'e, `dev` PR ile `main`'e birleşir (#29, #30, #41) | Tamam |
+| 2.7 | CI: her push'ta testler çalışır | `.github/workflows/testler.yml`: her push ve PR'da `pytest` (Python 3.10 ve 3.13) ve `docker` işi | Tamam |
+
+### Modül 3
+
+| # | İster | Dosya / uç nokta | Durum |
+|---|---|---|---|
+| 3.1 | İki ayrı servis, paylaşılan anahtarla kimlik doğrulama | Çekirdek `app/` (port 8000), ajan `ajan/` (port 8001); anahtar kontrolü `app/servis_anahtari.py` `servis_anahtari_dogrula` (başlık `X-Servis-Anahtari`, yoksa ya da yanlışsa 401); iç API `app/ic_api.py`: `GET /ic/yerlesimler`, `GET /ic/hava`, `POST /ic/risk`, `POST /ic/rota`; ajanın istemcisi `ajan/cekirdek.py`; test `tests/test_ic_api.py` | Tamam |
+| 3.2 | Ajan soruyu çözümler, çekirdeği araç olarak çağırır, JSON döner | Uç nokta ajanda `POST /api/sor` (`ajan/main.py` `sor`). Çözümleme `ajan/akis.py` `cevapla` `dev`'de iskelet; `/api/sor` şimdilik 501 döner | Yapılmadı: kodu [PR #38](https://github.com/silanpehlivan/Algoritmik-Kaos/pull/38)'de, `dev`'e birleşmedi |
+| 3.3 | Sayıları yapay zeka uydurmaz | Maliyet, skor ve durum yalnızca çekirdekte hesaplanır (`app/risk.py`, `app/rota.py`) ve ajana `POST /ic/risk`, `POST /ic/rota` ile gelir; `ajan/` çekirdeğin kodunu içe aktarmaz (`tests/test_ajan_servisi.py` `test_ajan_cekirdegin_kodunu_kullanmaz`). Gerekçe metni `ajan/gerekce.py` `gerekce_yaz` `dev`'de iskelet | Yapılmadı: gerekçe yazımı [PR #42](https://github.com/silanpehlivan/Algoritmik-Kaos/pull/42)'de, `dev`'e birleşmedi |
+| 3.4 | `docker compose up`, her serviste `/health`, adım logu | `docker-compose.yml` (anahtar, cekirdek, hava, ajan), `Dockerfile`, `ajan/Dockerfile`; `GET /health`: `app/main.py`, `ajan/main.py`, `app/hava_servisi.py`; adım logu `ajan/gunluk.py` `AdimGunlugu.adim`, `GET /api/gunluk/{istek_id}`; CI `docker` işi | Tamam |
+| 3.5 | Hava alınamazsa ajan çökmez, son bilinen veriyle cevap verir | Hava kaynağı kapalıyken ajanın istemcisi çökmez, açıklamalı 503 verir (`ajan/cekirdek.py` `hava`, `ajan/hatalar.py` `HavaAlinamadi`); çekirdek `POST /ic/risk` ve `POST /ic/rota` gövdesinde gelen havayla da hesaplar. Son bilinen havayı tutacak `ajan/hava_yedegi.py` `hava_al` `dev`'de iskelet | Yapılmadı: son bilinen veri kısmı [PR #42](https://github.com/silanpehlivan/Algoritmik-Kaos/pull/42)'de, `dev`'e birleşmedi |
+
+### Sürpriz görevler
+
+| # | Görev | Dosya / uç nokta | Durum |
+|---|---|---|---|
+| S1 | Fırtına uyarısı: kapanışlar ve hastaneye ulaşamayan köyler | `data/S1_kapatma_listesi.json`; `app/kapatma.py` `kapatmalari_uygula` (`python -m app.kapatma`), `POST /api/kapatmalar`; `app/erisim.py` `hastaneye_ulasamayan_koyler` (BFS), `GET /api/analiz/hastaneye-ulasamayan-koyler`; arayüz `app/static/s1.js`; test `tests/test_s1_kapatma.py`. Sonuç: K03, K04, K05, K08, toplam nüfus 915 | Tamam |
+| S2 | Kâğıt görevi | Cihazsız, kâğıt üzerinde yapıldı | Repoda karşılığı yok |
+| S3 | Hata avı | Cevaplar ve düzeltilmiş kod panodaki formda; aynı kurallar `app/risk.py` içinde (`kar_puani`, `rakim_puani`, `buzlanma_puani`) | Repoda ayrı dosya yok |
+| S4 | Valilik kararı: gece ve çamur kuralı | `app/risk.py` (`gece_saati_mi`, `gece_puani`, `camur_puani`; `etkenler` içinde `gece` ve `camur`); varsayılan açık, `VALILIK_KURALLARI=0` kapatır; 5 sorgu `tests/test_s4_valilik.py` | Tamam |
