@@ -9,9 +9,9 @@ Kullanım:  python -m app.kapatma [data/S1_kapatma_listesi.json]
 """
 import argparse
 import json
-from datetime import datetime, timezone
 from pathlib import Path
 
+from app import depo
 from app.db import DB_PATH, connect, init_schema
 from app.erisim import rapor
 
@@ -26,22 +26,17 @@ def kapatmalari_uygula(conn, yol_idleri: list[str], gerekce: str, degistiren: st
     kapatilan, zaten_kapali = [], []
     with conn:  # hata olursa rollback
         conn.execute("BEGIN IMMEDIATE")
-        bilinmeyen = [i for i in yol_idleri
-                      if conn.execute("SELECT 1 FROM yollar WHERE id = ?", (i,)).fetchone() is None]
+        mevcut = {i: depo.yol(conn, i) for i in yol_idleri}
+        bilinmeyen = [i for i, y in mevcut.items() if y is None]
         if bilinmeyen:
             raise BilinmeyenYol(f"Bilinmeyen yol: {', '.join(bilinmeyen)}")
-        zaman = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        zaman = depo.simdi()
         for yol_id in yol_idleri:
-            eski = conn.execute("SELECT durum FROM yollar WHERE id = ?", (yol_id,)).fetchone()["durum"]
+            eski = depo.yol(conn, yol_id)["durum"]  # listede aynı yol iki kez geçebilir: güncel durumu oku
             if eski == "kapali":
                 zaten_kapali.append(yol_id)
                 continue
-            conn.execute("UPDATE yollar SET durum = 'kapali' WHERE id = ?", (yol_id,))
-            conn.execute(
-                "INSERT INTO yol_durum_gecmisi (yol_id, degistiren, zaman, eski_durum, yeni_durum, gerekce)"
-                " VALUES (?, ?, ?, ?, 'kapali', ?)",
-                (yol_id, degistiren, zaman, eski, gerekce),
-            )
+            depo.durum_yaz(conn, yol_id, eski, "kapali", degistiren, gerekce, zaman)
             kapatilan.append(yol_id)
     return {"kapatilan": kapatilan, "zaten_kapali": zaten_kapali}
 

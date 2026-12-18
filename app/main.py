@@ -5,30 +5,28 @@ Hata biçimi her yerde aynı: {"hata": "<açıklama>"}
   400 -> geçersiz parametre veya gövde (ör. durum = "acikk")
 """
 import sqlite3
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 
-from app import ic_api
+from app import depo, ic_api
 from app.db import connect, init_schema
 from app.erisim import rapor as erisim_raporu
 from app.hava import GecersizSaat, hava_listesi, saat_coz
 from app.risk import tum_yollarin_riski, yol_riski
 from app.rota import rota as rota_bul
 from app.kapatma import BilinmeyenYol, kapatmalari_uygula
+from app.servis_anahtari import operator_dogrula
 
 Durum = Literal["acik", "riskli", "kapali"]
 Tip = Literal["asfalt", "stabilize", "toprak"]
 Siralama = Literal["rakim", "nufus"]
 Yon = Literal["asc", "desc"]
-
-SIRALAMA_SUTUNU = {"rakim": "rakim_m", "nufus": "nufus"}
 
 app = FastAPI(title="Kış Kalkanı API", version="0.1.0")
 conn = connect()
@@ -93,19 +91,17 @@ app.openapi = openapi_belgesi
 
 
 def yol_getir(yol_id: str) -> dict:
-    row = conn.execute("SELECT * FROM yollar WHERE id = ?", (yol_id,)).fetchone()
-    if row is None:
+    yol = depo.yol(conn, yol_id)
+    if yol is None:
         raise HTTPException(404, f"Yol bulunamadı: {yol_id}")
-    return dict(row)
+    return yol
 
 
 def yerlesim_getir(yerlesim_id: str) -> dict:
-    row = conn.execute("SELECT * FROM yerlesimler WHERE id = ?", (yerlesim_id,)).fetchone()
-    if row is None:
+    yerlesim = depo.yerlesim(conn, yerlesim_id)
+    if yerlesim is None:
         raise HTTPException(404, f"Yerleşim bulunamadı: {yerlesim_id}")
-    d = dict(row)
-    d["hastane"] = bool(d["hastane"])
-    return d
+    return yerlesim
 
 
 # ---------- Yerleşimler ----------
@@ -116,18 +112,7 @@ def yerlesim_listesi(ilce: str | None = None, sirala: Siralama | None = None, yo
 
     Merkezlerin nüfusu boş (NULL); nüfusa göre sıralamada yön ne olursa olsun sona kalırlar.
     """
-    sql, params = "SELECT * FROM yerlesimler", []
-    if ilce is not None:
-        sql += " WHERE ilce = ?"
-        params.append(ilce)
-    if sirala is not None:
-        # Sütun adı sabit sözlükten gelir, kullanıcı girdisi SQL'e girmez.
-        sutun = SIRALAMA_SUTUNU[sirala]
-        sql += f" ORDER BY {sutun} IS NULL, {sutun} {yon.upper()}, id"
-    else:
-        sql += " ORDER BY id"
-    rows = conn.execute(sql, params).fetchall()
-    return [{**dict(r), "hastane": bool(r["hastane"])} for r in rows]
+    return depo.yerlesimler(conn, ilce, sirala, yon)
 
 
 @app.get("/api/yerlesimler/{yerlesim_id}")
@@ -135,17 +120,14 @@ def yerlesim_detayi(yerlesim_id: str):
     """İster 1.6: yerleşim bilgisi + bağlı yollar + tekrarsız komşular."""
     y = yerlesim_getir(yerlesim_id)
     # Yollar çift yönlü: yerleşim yolun başlangıcında da bitişinde de olabilir.
-    yollar = conn.execute(
-        "SELECT * FROM yollar WHERE baslangic = ? OR bitis = ? ORDER BY uzunluk_km, id",
-        (yerlesim_id, yerlesim_id),
-    ).fetchall()
+    yollar = depo.bagli_yollar(conn, yerlesim_id)
     komsular = {}  # anahtar komşunun id'si: iki yol aynı komşuya gitse de bir kez yazılır
     y["bagli_yollar"] = []
     for yol in yollar:
         komsu_id = yol["bitis"] if yol["baslangic"] == yerlesim_id else yol["baslangic"]
         if komsu_id not in komsular:
             komsular[komsu_id] = yerlesim_getir(komsu_id)
-        y["bagli_yollar"].append({**dict(yol), "komsu_id": komsu_id, "komsu_ad": komsular[komsu_id]["ad"]})
+        y["bagli_yollar"].append({**yol, "komsu_id": komsu_id, "komsu_ad": komsular[komsu_id]["ad"]})
     y["komsular"] = list(komsular.values())
     return y
 
@@ -158,16 +140,7 @@ def yol_listesi(durum: Durum | None = None, tip: Tip | None = None, hava_bolgesi
 
     Geçersiz durum/tip değerleri burada zaten 400 döner.
     """
-    kosullar, params = [], []
-    for sutun, deger in (("durum", durum), ("tip", tip), ("hava_bolgesi", hava_bolgesi)):
-        if deger is not None:
-            kosullar.append(f"{sutun} = ?")
-            params.append(deger)
-    sql = "SELECT * FROM yollar"
-    if kosullar:
-        sql += " WHERE " + " AND ".join(kosullar)
-    sql += " ORDER BY id"
-    return [dict(r) for r in conn.execute(sql, params).fetchall()]
+    return depo.yollar(conn, durum=durum, tip=tip, hava_bolgesi=hava_bolgesi)
 
 
 @app.get("/api/yollar/{yol_id}")
@@ -184,7 +157,7 @@ class DurumDegisikligi(BaseModel):
     gerekce: str = Field(min_length=1)
 
 
-@app.patch("/api/yollar/{yol_id}/durum")
+@app.patch("/api/yollar/{yol_id}/durum", dependencies=[Depends(operator_dogrula)])
 def yol_durumu_degistir(yol_id: str, istek: DurumDegisikligi):
     """İster 1.5: durumu değiştirir ve kim / ne zaman / eski -> yeni / gerekçe olarak geçmişe yazar.
 
@@ -192,31 +165,21 @@ def yol_durumu_degistir(yol_id: str, istek: DurumDegisikligi):
     BEGIN IMMEDIATE yazma kilidini okumadan önce alır: aynı anda gelen ikinci istek
     birincinin bitmesini bekler ve onun yazdığı durumu "eski" olarak görür.
     """
-    with conn:  # hata yoksa commit; 404 / 400 / veritabanı hatasında rollback, hiçbir şey yazılmaz
-        conn.execute("BEGIN IMMEDIATE")
-        eski = yol_getir(yol_id)["durum"]  # yoksa 404; geçersiz yeni_durum zaten 400
-        if eski == istek.yeni_durum:
-            raise HTTPException(400, f"Yol zaten '{eski}' durumunda: {yol_id}")
-        zaman = datetime.now(timezone.utc).isoformat(timespec="seconds")  # kilit içinde: sıra bozulmaz
-        conn.execute("UPDATE yollar SET durum = ? WHERE id = ?", (istek.yeni_durum, yol_id))
-        cur = conn.execute(
-            "INSERT INTO yol_durum_gecmisi (yol_id, degistiren, zaman, eski_durum, yeni_durum, gerekce)"
-            " VALUES (?, ?, ?, ?, ?, ?)",
-            (yol_id, istek.degistiren, zaman, eski, istek.yeni_durum, istek.gerekce),
-        )
-        kayit = conn.execute("SELECT * FROM yol_durum_gecmisi WHERE id = ?", (cur.lastrowid,)).fetchone()
-        yol = yol_getir(yol_id)
-    return {"yol": yol, "degisiklik": dict(kayit)}
+    # Okuma, aynı durum kontrolü, güncelleme ve geçmiş kaydı app/depo.py'de tek işlemde.
+    try:
+        yol, kayit = depo.durum_degistir(conn, yol_id, istek.yeni_durum, istek.degistiren, istek.gerekce)
+    except depo.YolBulunamadi as e:
+        raise HTTPException(404, str(e))
+    except depo.AyniDurum as e:
+        raise HTTPException(400, str(e))
+    return {"yol": yol, "degisiklik": kayit}
 
 
 @app.get("/api/yollar/{yol_id}/gecmis")
 def yol_gecmisi(yol_id: str):
     """İster 1.5: yolun durum değişiklikleri, eskiden yeniye."""
     yol_getir(yol_id)
-    rows = conn.execute(
-        "SELECT * FROM yol_durum_gecmisi WHERE yol_id = ? ORDER BY zaman, id", (yol_id,)
-    ).fetchall()
-    return [dict(r) for r in rows]
+    return depo.yol_gecmisi(conn, yol_id)
 
 
 # ---------- S1: Fırtına uyarısı (AKOM kapatma listesi) ----------
@@ -226,7 +189,7 @@ class KapatmaListesi(BaseModel):
     kapatilan_yollar: list[str] = Field(min_length=1)
 
 
-@app.post("/api/kapatmalar")
+@app.post("/api/kapatmalar", dependencies=[Depends(operator_dogrula)])
 def kapatma_listesi_aktar(liste: KapatmaListesi):
     """S1: listedeki yolları kapatır, geçmişe yazar (degistiren=AKOM) ve güncel raporu döner."""
     try:
@@ -302,15 +265,15 @@ def en_yakin_hastaneye_rota(kaynak: str, saat: str, arac: Literal["standart", "4
 # ---------- Modül 3: iç API ve sağlık ----------
 
 # İster 3.1: ajan servisinin araç olarak çağırdığı /ic/* (paylaşılan anahtar ister).
-app.include_router(ic_api.router_kur(conn))
+# Bağlantı her istekte okunur: /ic ve /api her zaman aynı veritabanına bakar.
+app.include_router(ic_api.router_kur(lambda: conn))
 
 
 @app.get("/health", tags=["Sağlık"])
 def saglik():
     """İster 3.4: servis ayakta mı, veritabanı ve hava verisi okunuyor mu. Anahtar istemez."""
     try:
-        yerlesim = conn.execute("SELECT COUNT(*) FROM yerlesimler").fetchone()[0]
-        yol = conn.execute("SELECT COUNT(*) FROM yollar").fetchone()[0]
+        yerlesim, yol = depo.sayilar(conn)
     except sqlite3.Error as e:
         return JSONResponse(status_code=503, content={
             "durum": "hata", "servis": "cekirdek", "hata": f"Veritabanı okunamadı: {e}"})

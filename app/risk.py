@@ -25,6 +25,7 @@ Puanlar ve durumlar yine burada, aynı kurallarla hesaplanır.
 """
 import os
 
+from app import depo
 from app.hava import hava, saat_coz
 
 TIP_PUANI = {"asfalt": 0, "stabilize": 1, "toprak": 2}
@@ -36,6 +37,8 @@ class EksikHava(ValueError):
     """Dışarıdan verilen hava kayıtlarında bazı yolların ilçesi yok."""
 
 
+# Eşikler büyükten küçüğe denetlenir: önce ">= 50" bakılmazsa 60 cm kar ">= 10" koşuluna takılıp
+# +1 alır (S3'teki hatalardan biri buydu). Sınır değerler dahildir: tam 30 cm +2 alır.
 def kar_puani(kar_cm: float) -> int:
     return 3 if kar_cm >= 50 else 2 if kar_cm >= 30 else 1 if kar_cm >= 10 else 0
 
@@ -132,7 +135,7 @@ def tum_yollarin_riski(conn, saat: str | int, hava_kayitlari: dict[str, dict] | 
     ilçesi bulunmalıdır, eksikse EksikHava.
     """
     s = saat_coz(saat)
-    yollar = [dict(y) for y in conn.execute("SELECT * FROM yollar ORDER BY id")]
+    yollar = depo.risk_icin_yollar(conn)
     if hava_kayitlari is None:
         return [yol_riski(y, s) for y in yollar]
     eksik = sorted({y["hava_bolgesi"] for y in yollar} - set(hava_kayitlari))

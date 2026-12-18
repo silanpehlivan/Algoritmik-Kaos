@@ -22,14 +22,30 @@ function el(etiket, ozellikler = {}, ...cocuklar) {
   return e;
 }
 
-async function api(adres, secenekler) {
+// Yazan istekler (PATCH, POST) sunucuda OPERATOR_ANAHTARI tanımlıysa X-Operator-Anahtari ister.
+// Anahtar bir kez sorulur ve yalnızca bu sekmede (sessionStorage) tutulur; yanlışsa yeniden sorulur.
+const OPERATOR = "operatorAnahtari";
+
+async function api(adres, secenekler = {}, yeniden = true) {
+  const yazan = (secenekler.method ?? "GET").toUpperCase() !== "GET";
+  const basliklar = { ...(secenekler.headers ?? {}) };
+  const anahtar = sessionStorage.getItem(OPERATOR);
+  if (yazan && anahtar) basliklar["X-Operator-Anahtari"] = anahtar;
   let yanit;
   try {
-    yanit = await fetch("/api" + adres, secenekler);
+    yanit = await fetch("/api" + adres, { ...secenekler, headers: basliklar });
   } catch {
     throw new Error("Sunucuya ulaşılamadı.");
   }
   const veri = await yanit.json().catch(() => null);
+  if (yanit.status === 401 && yazan && yeniden) {
+    const girilen = window.prompt("Bu işlem için operatör anahtarı gerekli:");
+    if (girilen) {
+      sessionStorage.setItem(OPERATOR, girilen.trim());
+      return api(adres, secenekler, false);
+    }
+  }
+  if (yanit.status === 401 && yazan) sessionStorage.removeItem(OPERATOR);
   if (!yanit.ok) throw new Error(veri?.hata ?? `Sunucu hatası (${yanit.status})`);
   return veri;
 }
