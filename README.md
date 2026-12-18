@@ -77,6 +77,7 @@ Harita altlığı (OpenStreetMap) internetten gelir. Gelmezse uyarı çıkar, ye
 
 - **Erişilebilir Harita:** haritadaki bütün bilgiler metin ve düğme olarak; arama, ilçe ve hastane süzgeci.
 - **Sesli okuma:** tarayıcının yerleşik Türkçe sesi; yalnızca düğmeye basınca başlar, duraklatılıp durdurulabilir. Cihazda Türkçe ses yoksa uyarı çıkar (Windows'ta Konuşma ayarları > Sesleri yönet > Ses ekle).
+- **Sesli mod (görme engelliler için):** üst çubuktaki “Sesli mod” düğmesi ya da <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>. Açıkken açılan ayrıntı ve rota sonucu düğmeye basılmadan okunur; sesli komut verilebilir (“yardım”, “oku”, “dur”, “rota Tatvan”, “Ahlat”, “özet”, “sesli modu kapat”). Ücretli servis yok: tarayıcının konuşma sentezi ve konuşma tanıması kullanılır (Chrome/Edge tanımayı kendi sunucularında yapar; desteklemeyen tarayıcıda yalnızca okuma çalışır).
 - **Canlı güncelleme:** ekranlar 15 saniyede bir ve sekmeye dönünce yenilenir. Açık panel güncellenirken klavye odağı, yazılmakta olan form ve süren sesli okuma korunur; okunan bilgi değiştiyse kullanıcıya bildirilir.
 - **Erişilebilirlik menüsü:** yüksek kontrast, %200'e kadar yazı boyutu, klavye yardımı. Tercihler yalnızca tarayıcıda saklanır.
 - WCAG 2.2 AA hedeflenir; uyumluluk belgesi değildir.

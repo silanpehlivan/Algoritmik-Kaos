@@ -167,9 +167,59 @@ const Ses = (() => {
     };
     basla.onclick = () => baslat({ kutu, metinUret, ekran });
     kutu.append(turkceYok, degisim, basla, ara, dur, bilgi);
+    otomatikPlanla();
     return kutu;
   }
 
+  // ---------- Sesli mod (sesli-mod.js açar) ----------
+  // Açıkken yeni gösterilen içerik (detay paneli, rota sonucu, seçilen yerleşim) düğmeye basılmadan
+  // okunur. Yalnızca ekranda görünen ve sayfaya yeni eklenen denetim okunur: arka plan yenilemesinin
+  // ürettiği ama sayfaya konmayan kopyalar ve gizli sekmedeki eşi sessiz kalır.
+  let sesliMod = false;
+  const okunanKutular = new WeakSet();
+  let otomatikBekliyor = false;
+
+  function otomatikOku() {
+    otomatikBekliyor = false;
+    if (!sesliMod || !destek) return;
+    const kutu = [...document.querySelectorAll(".ses-denetim")]
+      .find((k) => !okunanKutular.has(k) && k.offsetParent !== null);
+    for (const k of document.querySelectorAll(".ses-denetim")) okunanKutular.add(k);
+    // Süren bir komut yanıtı yeni içeriğe yer açar; bir panelin okunması ise yarıda kesilmez.
+    if (kutu && (durum === "bos" || etkin?.kutu === document.body)) kutu.querySelector("button")?.click();
+  }
+
+  function otomatikPlanla() {
+    if (!sesliMod || otomatikBekliyor) return;
+    otomatikBekliyor = true;
+    setTimeout(otomatikOku, 0);
+  }
+
+  function sesliModAyarla(acik) {
+    sesliMod = acik;
+    // Açılış anında ekranda olan içerik "yeni" sayılmasın; yalnızca bundan sonra gelenler okunur.
+    for (const k of document.querySelectorAll(".ses-denetim")) okunanKutular.add(k);
+  }
+
+  // Bir panele bağlı olmayan kısa sesli bildirim (komut yanıtı, yardım). Okuma sürüyorsa keser.
+  function soyle(...metinler) {
+    if (!destek) return false;
+    baslat({ kutu: document.body, metinUret: () => metinler, ekran: () => {} });
+    return true;
+  }
+
+  // İlk görünür paneli baştan okur; okunacak bir şey yoksa false döner.
+  function gorunenOku() {
+    const kutu = [...document.querySelectorAll(".ses-denetim")].find((k) => k.offsetParent !== null);
+    const dugme = kutu?.querySelector("button");
+    if (!dugme) return false;
+    dugme.click();
+    return true;
+  }
+
   addEventListener("pagehide", kes);
-  return { denetim, durdur, bilgiYenilendi };
+  return {
+    denetim, durdur, bilgiYenilendi, duraklatDevam, soyle, gorunenOku, sesliModAyarla, destek,
+    durum: () => durum,
+  };
 })();

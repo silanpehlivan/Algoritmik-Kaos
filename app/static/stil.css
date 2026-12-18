@@ -39,6 +39,9 @@ h1 { margin: 0; font-size: 1.35rem; line-height: 1.2; }
 #ozet .mesaj.hata { padding: 0; color: #ffc9c9; }
 .ust-islem { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
 .ust-islem a { color: #fff; }
+#sesli-mod { padding: .5rem .9rem; border: 2px solid #fff; border-radius: 6px; background: transparent; color: #fff; font-weight: 600; }
+#sesli-mod[aria-pressed=true] { background: #ffd34d; border-color: #ffd34d; color: #10294a; }
+#sesli-mod-durum { flex-basis: 100%; margin: 0; font-size: .875rem; }
 #erisim-dugme { padding: .5rem .9rem; border: 1px solid #fff; border-radius: 6px; background: #fff; color: #10294a; font-weight: 600; }
 #erisim-menu { position: absolute; top: 3.9rem; right: .75rem; z-index: 1500; width: 22rem; max-width: calc(100vw - 1.5rem); max-height: calc(100dvh - 5rem); overflow-y: auto;
   display: grid; gap: .6rem; padding: 1rem; border: 1px solid var(--kenar); border-radius: 8px; background: var(--yuzey); box-shadow: 0 8px 28px #10294a50; }
