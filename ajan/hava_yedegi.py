@@ -12,6 +12,10 @@ hava, risk ya da rota uydurulmaz.
 Kesintide loglanan adımlar: hava_kesintisi (istenen saat, hata türü), ardından
 son_bilinen_hava_kullanildi (kaynak saat, alınma zamanı) ya da hava_yedegi_yok.
 
+Ajan açılışta `onbellegi_doldur` ile her saatin havasını bir kez alır (ajan/main.py). Böylece hava
+kaynağı ilk sorudan önce kesilse de cevap son bilinen veriyle verilir; önbellek ancak kaynağa
+açılışta da hiç ulaşılamadıysa boş kalır.
+
 Riski ve rotayı çekirdek bu kayıtlarla yeniden hesaplar (ajan risk hesaplamaz):
     cekirdek.riskler(saat, hava_kayitlari=kayitlar)
     cekirdek.rota(kaynak, arac, saat, hava_kayitlari=kayitlar)
@@ -20,6 +24,7 @@ import copy
 import math
 import re
 import threading
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -118,6 +123,33 @@ def _son_bilinen(cekirdek: CekirdekIstemcisi, onbellek: HavaOnbellegi, saat: int
                          alinma_zamani=yedek.alinma_zamani.isoformat(timespec="seconds"),
                          kayit_sayisi=len(yedek.kayitlar))
     return yedek.kayitlar, f"son bilinen ({yedek.kaynak_saat} verisi)"
+
+
+def onbellegi_doldur(cekirdek: CekirdekIstemcisi, *, onbellek: HavaOnbellegi | None = None,
+                     saatler: Iterable[int] = range(24)) -> list[int]:
+    """Her saatin havasını kaynaktan bir kez alıp önbelleğe yazar; yazılan saatleri döner.
+
+    Ajan açılışta çağırır: hava kaynağı ilk sorudan önce kesilse de son bilinen veri hazır olur.
+    Önbellekte zaten olan saat (bir soru daha önce aldıysa) yeniden alınmaz; bozuk gelen saat
+    atlanır, önbellekteki kaydı bozmaz. Hiçbir saat yazılmadan kaynağa ulaşılamazsa HavaAlinamadi
+    yükselir (çağıran sonra yeniden dener).
+    """
+    onbellek = ONBELLEK if onbellek is None else onbellek
+    yazilan: list[int] = []
+    for s in saatler:
+        eldeki = onbellek.son_bilinen(s)
+        if eldeki is not None and eldeki.saat == s:
+            continue
+        try:
+            onbellek.kaydet(s, kayitlari_denetle(cekirdek.hava(f"{s:02d}"), s))
+        except GecersizHavaVerisi:
+            continue
+        except HavaAlinamadi:
+            if not yazilan:
+                raise
+            continue
+        yazilan.append(s)
+    return yazilan
 
 
 def saat_coz(saat: str | int) -> int:
