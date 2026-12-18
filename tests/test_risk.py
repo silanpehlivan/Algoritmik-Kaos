@@ -42,13 +42,21 @@ def test_ornek_dosyasinda_5_yol_var():
     assert [t["yol"] for t in ORNEKLER] == ["Y01", "Y09", "Y14", "Y26", "Y29"]
 
 
+@pytest.fixture
+def modul2_kurallari(monkeypatch):
+    """Organizatörün Modül 2 örnekleri Valilik kararından (S4) önceki kurallarla hesaplanmıştır."""
+    monkeypatch.setenv("VALILIK_KURALLARI", "0")
+
+
 @pytest.mark.parametrize("ornek", ORNEKLER, ids=lambda t: f"{t['yol']}@{t['saat']}")
+@pytest.mark.usefixtures("modul2_kurallari")
 def test_ornek_yol_sonucu_fonksiyon(db, ornek):
     r = yol_riski(yol(db, ornek["yol"]), int(ornek["saat"][:2]))
     assert (r["skor"], r["durum"]) == (ornek["beklenen_skor"], ornek["beklenen_durum"])
 
 
 @pytest.mark.parametrize("ornek", ORNEKLER, ids=lambda t: f"{t['yol']}@{t['saat']}")
+@pytest.mark.usefixtures("modul2_kurallari")
 def test_ornek_yol_sonucu_api(istemci, ornek):
     r = istemci.get(f"/api/risk/{ornek['yol']}", params={"saat": ornek["saat"]})
     assert r.status_code == 200
@@ -79,6 +87,7 @@ def test_skordan_durum(skor, durum):
     assert skordan_durum(skor) == durum
 
 
+@pytest.mark.usefixtures("modul2_kurallari")
 def test_puanlar_toplanir():
     sakin = {"kar_cm": 0, "ruzgar_kmh": 0, "sicaklik_c": 5}
     firtina = {"kar_cm": 55, "ruzgar_kmh": 70, "sicaklik_c": -12}
