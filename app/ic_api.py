@@ -18,8 +18,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.hava import GecersizSaat, hava_listesi, saat_coz
-from app.risk import EksikHava, tum_yollarin_riski, yol_durumlari
-from app.rota import en_yakin_hastane
+from app.risk import EksikHava, tum_yollarin_riski
+from app import depo
+from app.rota import rota
 from app.servis_anahtari import servis_anahtari_dogrula
 
 
@@ -61,8 +62,15 @@ def _hava_sozlugu(kayitlar: list[HavaKaydi] | None) -> dict[str, dict] | None:
     return sozluk
 
 
-def router_kur(conn) -> APIRouter:
-    """Çekirdeğin veritabanı bağlantısıyla iç API router'ı."""
+def router_kur(baglanti) -> APIRouter:
+    """Çekirdeğin veritabanıyla iç API router'ı.
+
+    `baglanti`: bağlantıyı döndüren fonksiyon (her istekte çağrılır) ya da bağlantının kendisi.
+    Fonksiyon verilince /ic ve /api her zaman aynı veritabanını kullanır; bağlantı sonradan
+    değişse de (testler, yeniden yapılandırma) router eski bağlantıda kalmaz.
+    """
+    def conn_al():
+        return baglanti() if callable(baglanti) else baglanti
     router = APIRouter(
         prefix="/ic",
         tags=["İç servis API (ajan için, paylaşılan anahtar)"],
@@ -74,8 +82,7 @@ def router_kur(conn) -> APIRouter:
     @router.get("/yerlesimler")
     def ic_yerlesimler():
         """Tüm yerleşimler (id, ad, ilçe, tür, hastane, nüfus, rakım, konum)."""
-        rows = conn.execute("SELECT * FROM yerlesimler ORDER BY id").fetchall()
-        return [{**dict(r), "hastane": bool(r["hastane"])} for r in rows]
+        return depo.yerlesimler(conn_al())
 
     @router.get("/hava")
     def ic_hava(saat: str | None = None, ilce: str | None = None):
@@ -89,7 +96,7 @@ def router_kur(conn) -> APIRouter:
     def ic_risk(istek: RiskIstegi):
         """Saatteki yol riskleri (skor, etken dökümü, durum)."""
         try:
-            sonuc = tum_yollarin_riski(conn, istek.saat, _hava_sozlugu(istek.hava))
+            sonuc = tum_yollarin_riski(conn_al(), istek.saat, _hava_sozlugu(istek.hava))
         except (GecersizSaat, EksikHava) as e:
             raise HTTPException(400, str(e))
         if istek.yollar is not None:
@@ -104,26 +111,16 @@ def router_kur(conn) -> APIRouter:
     @router.post("/rota", responses={404: _hata("Kaynak yerleşim bulunamadı")})
     def ic_rota(istek: RotaIstegi):
         """/api/rota ile aynı kurallar ve aynı cevap; gövdede `hava` verilirse o hava ile hesaplanır."""
+        hava = _hava_sozlugu(istek.hava)
         try:
-            s = saat_coz(istek.saat)
-            durumlar = yol_durumlari(conn, s, _hava_sozlugu(istek.hava))
+            saat_coz(istek.saat)
+            conn = conn_al()
+            if depo.yerlesim(conn, istek.kaynak) is None:
+                raise HTTPException(404, f"Yerleşim bulunamadı: {istek.kaynak}")
+            # /api/rota ile aynı fonksiyon (app/rota.py, İster 2.3): aynı kurallar, aynı cevap.
+            sonuc = rota(conn, istek.kaynak, istek.arac, istek.saat, hava)
         except (GecersizSaat, EksikHava) as e:
             raise HTTPException(400, str(e))
-        yerlesimler = [dict(r) for r in conn.execute("SELECT id, ad, hastane FROM yerlesimler")]
-        adlar = {y["id"]: y["ad"] for y in yerlesimler}
-        if istek.kaynak not in adlar:
-            raise HTTPException(404, f"Yerleşim bulunamadı: {istek.kaynak}")
-        yollar = [dict(r) for r in conn.execute("SELECT id, baslangic, bitis, uzunluk_km FROM yollar")]
-        # Dijkstra rota motorundan (app/rota.py, İster 2.3); burada yalnızca durumlar hesaplanıp verilir.
-        sonuc = en_yakin_hastane(yerlesimler, yollar, durumlar, istek.kaynak, istek.arac)
-        return {
-            "kaynak": istek.kaynak,
-            "kaynak_ad": adlar[istek.kaynak],
-            "arac": istek.arac,
-            "saat": f"{s:02d}:00",
-            **sonuc,
-            "hedef_ad": adlar.get(sonuc["hedef"]),
-            "hava_kaynagi": "istek" if istek.hava is not None else "cekirdek",
-        }
+        return {**sonuc, "hava_kaynagi": "istek" if istek.hava is not None else "cekirdek"}
 
     return router

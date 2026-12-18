@@ -50,7 +50,7 @@ CREATE INDEX IF NOT EXISTS ix_gecmis_yol ON yol_durum_gecmisi(yol_id);
 def _yeni_baglanti(path: Path | str) -> sqlite3.Connection:
     conn = sqlite3.connect(path, timeout=10)  # kilitliyse 10 sn bekle, hemen hata verme
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA foreign_keys = ON")  # SQLite'ta FK denetimi varsayılan olarak kapalıdır
     conn.execute("PRAGMA journal_mode = WAL")  # okuyanlar yazanı, yazan okuyanları bekletmez
     return conn
 

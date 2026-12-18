@@ -46,9 +46,40 @@ def servis_anahtari_dogrula(gelen: str | None = Security(_baslik)) -> None:
     beklenen = anahtar()
     if beklenen is None:
         raise HTTPException(503, "Servis anahtarı tanımlı değil: SERVIS_ANAHTARI ya da SERVIS_ANAHTARI_DOSYASI ayarlanmalı")
-    # Sabit süreli karşılaştırma: yanlış anahtarın kaç karakteri tuttuğu süreden anlaşılmaz.
+    # Sabit süreli karşılaştırma: yanlış anahtarın kaç karakteri tuttuğu süreden anlaşılmaz
+    # (zamanlama saldırısı). Düz `==` ilk farklı karakterde durur ve bunu sızdırır.
     if not gelen or not hmac.compare_digest(gelen.encode("utf-8"), beklenen.encode("utf-8")):
         raise HTTPException(401, f"Geçersiz ya da eksik servis anahtarı ({BASLIK} başlığı)")
+
+
+# ---------- Operatör anahtarı: dış API'de yazan uç noktalar ----------
+#
+# Yol durumunu değiştirmek (PATCH /api/yollar/{id}/durum) ve AKOM kapatma listesini uygulamak
+# (POST /api/kapatmalar) sahadaki kararları değiştirir. OPERATOR_ANAHTARI tanımlıysa bu uç noktalar
+# `X-Operator-Anahtari` başlığını ister (yoksa ya da yanlışsa 401); okuma uç noktaları açık kalır.
+# Tanımlı değilse (yerel geliştirme, yarışma demosu) yazma da açıktır.
+
+OPERATOR_BASLIGI = "X-Operator-Anahtari"
+
+_operator_basligi = APIKeyHeader(
+    name=OPERATOR_BASLIGI,
+    auto_error=False,
+    scheme_name="OperatorAnahtari",
+    description="Yol durumunu değiştiren uç noktalar için operatör anahtarı (OPERATOR_ANAHTARI tanımlıysa)",
+)
+
+
+def operator_anahtari() -> str | None:
+    return os.environ.get("OPERATOR_ANAHTARI", "").strip() or None
+
+
+def operator_dogrula(gelen: str | None = Security(_operator_basligi)) -> None:
+    """FastAPI bağımlılığı: OPERATOR_ANAHTARI tanımlıysa başlıktaki anahtar onunla aynı olmalı, yoksa 401."""
+    beklenen = operator_anahtari()
+    if beklenen is None:
+        return
+    if not gelen or not hmac.compare_digest(gelen.encode("utf-8"), beklenen.encode("utf-8")):
+        raise HTTPException(401, f"Bu işlem için operatör anahtarı gerekli ({OPERATOR_BASLIGI} başlığı)")
 
 
 def anahtar_dosyasi_uret(yol: Path) -> bool:

@@ -4,6 +4,47 @@ Bitlis'in köylerini ve yollarını tanıyan, havaya göre yolların riskini hes
 
 **Teknoloji:** Python, FastAPI, SQLite, Leaflet
 
+## In English
+
+**Kış Kalkanı ("Winter Shield")** is a decision-support system for the winter roads of Bitlis, Turkey. It models 23 settlements (7 district centres with hospitals and 16 villages) and 30 roads. Given the hour's weather, it computes the risk of every road and finds the safest route from a village to the nearest hospital. It was built for CodeNight 2026.
+
+**Architecture.** The project is one codebase with two services (Module 3):
+
+- **Core service** (`app/`, port 8000): REST API, risk engine, routing and the web map. It has three one-way layers:
+  - **API:** `main.py`, `ic_api.py`.
+  - **Business logic:** `risk.py`, `rota.py`, `erisim.py`, `kapatma.py`. The algorithms are pure functions.
+  - **Data access:** `depo.py` holds every SQL query, `db.py` the schema and connections, `seed.py` the import, `dogrulama.py` the import validation.
+- **Agent service** (`ajan/`, port 8001): answers natural-language questions ("From Taşlıyamaç at 10:00, which hospital can an ambulance reach?"). It parses the question, calls the core's internal API as a tool and explains the answer. All numbers (risk scores, costs, routes) come from the core; the agent never computes them. Short form: *the agent understands, the engine computes, the agent explains*.
+- **Weather service** (`app/hava_servisi.py`, port 8002): stands in for an external weather provider.
+
+**Key algorithms.**
+
+- **Risk score:** points for road type, snow, wind, altitude and ice, plus the S4 night and mud rules. The status follows from the total: 0–2 open, 3–4 risky, 5 or more closed. A road an operator closed manually always stays closed.
+- **Routing:** Dijkstra with early exit. Standard vehicles use open roads only; 4x4 vehicles (ambulances) also use risky roads, at 1.5× cost. The first hospital popped from the priority queue is the nearest one. If no hospital can be reached, the answer is `ULAŞILAMAZ` (unreachable).
+- **Cut-off villages (S1):** a multi-source BFS from all hospitals over the roads that are not closed. Villages it cannot reach have no way to a hospital.
+
+**Reliability and security.**
+
+- **Transactions:** a status change, its check and its history record are written in one `BEGIN IMMEDIATE` transaction. SQLite runs in WAL mode with one connection per thread.
+- **Persistent database:** in Docker the database sits in a persistent volume, so operator changes and history survive restarts (`seed --bos-ise`).
+- **Import validation:** dirty data is validated on import. Bad records are skipped and reported, and the import never crashes (S5).
+- **Keys:**
+  - Services authenticate each other with a shared key (`X-Servis-Anahtari`). It is generated on first start, compared in constant time and never stored in the repository.
+  - An optional operator key (`OPERATOR_ANAHTARI`) protects the endpoints that change road status.
+- **Agent fault tolerance:** the agent never crashes. If the weather service is down it answers with the last known weather (3.5), and every step is logged with a request id.
+
+**Run it.**
+
+```bash
+docker compose up --build        # core :8000, agent :8001, weather :8002
+# or locally:
+pip install -r requirements.txt
+python -m app.seed && uvicorn app.main:app --reload
+python -m pytest -q              # about 400 tests; CI runs them on Python 3.10 and 3.13 on every push
+```
+
+The requirement table at the end of this file maps every requirement (1.1–3.5, S1–S5) to its file and endpoint. The rest of this README is in Turkish.
+
 ## Kurulum
 
 Gereksinim: Python 3.10 veya üstü.
@@ -28,7 +69,9 @@ Yarışma verisi `data/yerlesimler.json` (7 ilçe merkezi, 16 köy) ve `data/yol
 
 Harita altlığı (OpenStreetMap) internetten gelir. Gelmezse uyarı çıkar, yerleşimler ve yollar yine çizilir.
 
-`python -m app.seed` her çalıştığında veritabanını JSON'dan baştan kurar; elle yapılan durum değişiklikleri ve geçmiş silinir.
+`python -m app.seed` veritabanını JSON'dan baştan kurar; elle yapılan durum değişiklikleri ve geçmiş silinir. `python -m app.seed --bos-ise` yalnızca veritabanı boşsa aktarır, doluysa dokunmaz. Docker açılışta bunu kullanır ve veritabanı kalıcı hacimde (`veritabani`) durur: yeniden başlatmada operatörün değişiklikleri ve geçmiş korunur.
+
+İçe aktarma kayıtları önce doğrular (`app/dogrulama.py`): bozuk kayıt atlanır ve raporlanır, içe aktarma çökmez (bkz. S5).
 
 ## Erişilebilirlik
 
@@ -73,9 +116,11 @@ Geçerli değerler: `durum` = `acik` / `riskli` / `kapali`, `tip` = `asfalt` / `
 
 `PATCH` başarılı yanıtı: `{"yol": {...güncel yol}, "degisiklik": {...geçmiş kaydı}}`. Yol zaten istenen durumdaysa 400 döner, geçmişe kayıt yazılmaz.
 
+**Operatör anahtarı.** `OPERATOR_ANAHTARI` ortam değişkeni tanımlıysa sahadaki kararı değiştiren iki uç nokta, `PATCH /api/yollar/{id}/durum` ve `POST /api/kapatmalar`, `X-Operator-Anahtari` başlığını ister; yoksa ya da yanlışsa 401 döner ve hiçbir şey yazılmaz. Okuma uç noktaları açık kalır. Arayüz anahtarı ilk yazma işleminde bir kez sorar ve yalnızca o sekmede tutar. Tanımlı değilse (yerel geliştirme, demo) yazma da açıktır. Karşılaştırma sabit sürelidir (`hmac.compare_digest`).
+
 ## Veritabanı
 
-SQLite, WAL modunda. Her sunucu thread'i kendi bağlantısını kullanır (`app/db.py`), böylece aynı anda gelen istekler birbirinin sorgusunu bozmaz. Durum değişikliği (eski durumu okuma, kontrol, güncelleme, geçmiş kaydı) tek bir `BEGIN IMMEDIATE` işlemidir: aynı yolu aynı anda değiştiren istekler sıraya girer, geçmişteki eski → yeni zinciri bozulmaz.
+SQLite, WAL modunda. Her sunucu thread'i kendi bağlantısını kullanır (`app/db.py`), böylece aynı anda gelen istekler birbirinin sorgusunu bozmaz. Çekirdekteki bütün SQL tek bir veri erişim katmanındadır (`app/depo.py`): API (`main.py`, `ic_api.py`) ve iş mantığı (`risk.py`, `rota.py`, `erisim.py`, `kapatma.py`) veritabanına yalnızca bu fonksiyonlarla erişir; kullanıcı girdisi SQL'e yalnızca `?` parametresiyle girer. `/api/rota` ve ajanın kullandığı `/ic/rota` aynı `app/rota.py` `rota()` fonksiyonundan beslenir. Durum değişikliği (eski durumu okuma, kontrol, güncelleme, geçmiş kaydı) tek bir `BEGIN IMMEDIATE` işlemidir: aynı yolu aynı anda değiştiren istekler sıraya girer, geçmişteki eski → yeni zinciri bozulmaz.
 
 | Tablo | İçerik |
 |---|---|
@@ -85,18 +130,42 @@ SQLite, WAL modunda. Her sunucu thread'i kendi bağlantısını kullanır (`app/
 
 ## Proje yapısı
 
+Üç modül tek projedir. Ayrı klasör yalnızca Modül 3'ün iki servisi için var: çekirdek `app/`, ajan `ajan/`.
+
 ```
-app/
-  db.py         şema ve bağlantı
-  seed.py       JSON -> SQLite içe aktarma
-  main.py       REST API ve hata kodları
-  static/       ön yüz (harita)
-data/           yarışma verisi (yerlesimler.json, yollar.json)
-data/ornek/     örnek veri (yarışma verisi yoksa kullanılır)
-tests/          API testleri
-tests/arayuz/   tarayıcı testleri (harita, erişilebilirlik, ses, canlı güncelleme)
-ajan/           ajan servisi (Modül 3): çekirdeği HTTP ile çağırır, app/ paketini kullanmaz
+app/                    ÇEKİRDEK SERVİS (port 8000)
+  main.py               REST API (/api/*), hata kodları, /health                  API katmanı
+  ic_api.py             ajan için iç API (/ic/*, paylaşılan anahtar)              API katmanı
+  servis_anahtari.py    servisler arası anahtar (401/503) ve operatör anahtarı
+  risk.py               risk motoru: puanlar, durum, S4 gece ve çamur kuralları   iş mantığı
+  rota.py               en yakın hastane (Dijkstra)                               iş mantığı
+  erisim.py             S1: hastaneye ulaşamayan köyler (çok kaynaklı BFS)        iş mantığı
+  kapatma.py            S1: AKOM kapatma listesini uygular                         iş mantığı
+  hava.py               data/hava.json okuma, saat çözümleme                      veri
+  depo.py               bütün SQL sorguları (veri erişim katmanı)                 veri
+  db.py                 şema ve thread başına SQLite bağlantısı                   veri
+  seed.py               JSON -> SQLite içe aktarma (--bos-ise)                    veri
+  dogrulama.py          S5: içe aktarmada kirli veri denetimi                     veri
+  hava_servisi.py       ayrı hava kaynağı servisi (port 8002)
+  static/               ön yüz: harita, listeler, detay, saat seçici, erişilebilirlik
+ajan/                   AJAN SERVİSİ (port 8001): çekirdeği HTTP ile çağırır, app/ paketini kullanmaz
+  main.py               POST /api/sor, /health, /api/gunluk
+  akis.py               anla -> çekirdeğe sor -> açıkla
+  cozumleme.py          soruyu kurallarla çözümleme
+  yapay_zeka.py         isteğe bağlı yapay zekâ ile çözümleme
+  cekirdek.py           çekirdeğin /ic uç noktalarını anahtarla çağıran istemci
+  gerekce.py            gerekçe metni (sayılar çekirdekten)
+  hava_yedegi.py        son bilinen hava önbelleği (3.5)
+  gunluk.py             adım logu
+  hatalar.py, ayarlar.py
+data/                   yarışma verisi (yerlesimler.json, yollar.json, hava.json, S1 listesi)
+data/ornek/             örnek veri (yarışma verisi yoksa kullanılır)
+tests/                  API, algoritma ve servis testleri
+tests/veri/s5/          S5 kirli veri dosyaları
+tests/arayuz/           tarayıcı testleri (harita, erişilebilirlik, ses, canlı güncelleme)
 ```
+
+Katmanlar tek yönlü bağımlıdır: API -> iş mantığı -> veri. İş mantığındaki algoritmalar (`en_yakin_hastane`, `hastaneye_ulasamayan_koyler`, puan fonksiyonları) veritabanı olmadan çalışan saf fonksiyonlardır.
 
 ## Veri notları
 
@@ -321,6 +390,24 @@ Ajanın her adımı stdout'a tek satır JSON olarak yazılır ve `GET /api/gunlu
 {"zaman": "2027-01-15T07:00:00.120+00:00", "servis": "ajan", "istek_id": "3f2a9c1b", "adim": "arac_cagrisi", "sure_ms": 12.4, "arac": "rota", "metot": "POST", "url": "http://cekirdek:8000/ic/rota", "durum_kodu": 200, "cagri_ms": 8.1}
 ```
 
+## S5: Kirli veri
+
+İçe aktarma kayıtları veritabanına yazmadan önce `app/dogrulama.py` `dogrula()` ile denetler. Bozuk kayıt atlanır ve raporlanır; sağlam kayıtlar aktarılır, sistem çökmez.
+
+| Seviye | Anlamı | Denetimler |
+|---|---|---|
+| `hata` | Kayıt aktarılmadı | tekrar eden id, eksik alan, sayı olmayan ya da negatif rakım/nüfus, geçersiz tip/durum, sıfır ya da negatif uzunluk, başlangıç = bitiş, olmayan yerleşime bağlanan yol |
+| `uyari` | Kayıt aktarıldı, şüpheli | yolun en yüksek noktası uçtaki yerleşimden alçak; yol iki ucu arasındaki kuş uçuşu mesafeden kısa |
+| `atlandi` | Kayıt sağlam, bağlı olduğu yerleşim reddedildi | |
+
+```bash
+python -m app.seed --veri tests/veri/s5 --db /tmp/s5.db
+# 19 yerleşim, 20 yol aktarıldı.
+# Doğrulama: 14 kayıtta sorun (K06, K07, K09, K12, K14, Y03, Y05, Y10, Y11, Y14, Y18, Y21, Y24, Y29)
+```
+
+Yarışma verisinde (`data/`) her kayıt aktarılır; yalnızca "Veri notları"ndaki Y11 ve Y14 uyarı olarak raporlanır. Testler: `tests/test_s5_kirli_veri.py`.
+
 ## İster tablosu
 
 Her isterin kodda nerede olduğu. Üç modül tek projedir; modüller ayrı klasörlere bölünmedi. Ayrı klasör yalnızca Modül 3'teki iki servis için var: çekirdek servis `app/`, ajan servisi `ajan/`. Uç noktalar çekirdekte (port 8000) çalışır; `/api/sor` ve `/api/gunluk` ajandadır (port 8001). Durum sütunu bu tablonun yazıldığı andaki `dev` dalına göredir.
@@ -329,11 +416,11 @@ Her isterin kodda nerede olduğu. Üç modül tek projedir; modüller ayrı klas
 
 | # | İster | Dosya / uç nokta | Durum |
 |---|---|---|---|
-| 1.1 | JSON verisi içe aktarılır, veritabanına yazılır | `app/seed.py` `aktar()` (`python -m app.seed`); şema `app/db.py` `SCHEMA`; veri `data/yerlesimler.json`, `data/yollar.json`; SQLite dosyası `kis_kalkani.db` | Tamam |
+| 1.1 | JSON verisi içe aktarılır, veritabanına yazılır | `app/seed.py` `aktar()` (`python -m app.seed`, açılışta `--bos-ise`); kayıtlar önce `app/dogrulama.py` ile denetlenir; sorgular `app/depo.py`; şema `app/db.py` `SCHEMA`; veri `data/yerlesimler.json`, `data/yollar.json`; SQLite dosyası `kis_kalkani.db` | Tamam |
 | 1.2 | Yerleşim listesi: ilçe filtresi, rakım ve nüfus sıralaması | `GET /api/yerlesimler?ilce=Hizan&sirala=rakim&yon=desc` (`app/main.py` `yerlesim_listesi`; `sirala` `rakim` ya da `nufus`) | Tamam |
 | 1.3 | Yol listesi: durum, tip ve hava bölgesi filtresi | `GET /api/yollar?durum=riskli&tip=toprak&hava_bolgesi=Hizan` (`yol_listesi`) | Tamam |
 | 1.4 | Harita, yollar duruma göre renkli | Arayüz `GET /`; `app/static/harita.js` (`yerlesimleriCiz`, `yollariCiz`): açık yeşil, riskli turuncu, kapalı kırmızı | Tamam |
-| 1.5 | Durum elle değişir, her değişiklik geçmişe yazılır | `PATCH /api/yollar/{yol_id}/durum` (`yol_durumu_degistir`; okuma, yazma ve geçmiş kaydı `BEGIN IMMEDIATE` ile tek işlemde); `GET /api/yollar/{yol_id}/gecmis` (`yol_gecmisi`); tablo `yol_durum_gecmisi` (kim, ne zaman, eski, yeni, gerekçe); arayüzde `app/static/detay.js` `durumFormu` | Tamam |
+| 1.5 | Durum elle değişir, her değişiklik geçmişe yazılır | `PATCH /api/yollar/{yol_id}/durum` (`yol_durumu_degistir` -> `app/depo.py` `durum_degistir`; okuma, yazma ve geçmiş kaydı `BEGIN IMMEDIATE` ile tek işlemde; `OPERATOR_ANAHTARI` tanımlıysa `X-Operator-Anahtari` ister); `GET /api/yollar/{yol_id}/gecmis` (`yol_gecmisi`); tablo `yol_durum_gecmisi` (kim, ne zaman, eski, yeni, gerekçe); arayüzde `app/static/detay.js` `durumFormu` | Tamam |
 | 1.6 | Yerleşim detayı: bağlı yollar ve komşular | `GET /api/yerlesimler/{yerlesim_id}` (`yerlesim_detayi`); arayüzde `app/static/detay.js` | Tamam |
 | 1.7 | REST API, anlamlı hata kodları | `app/main.py`: olmayan yol ya da yerleşim 404, geçersiz durum 400, gövde `{"hata": ...}`; Swagger `/docs`; testler `tests/test_api.py`, `tests/test_swagger.py` | Tamam |
 | 1.8 | README | Bu dosya: Kurulum, Çalıştırma ve Testler bölümleri | Tamam |
@@ -357,7 +444,7 @@ Her isterin kodda nerede olduğu. Üç modül tek projedir; modüller ayrı klas
 | 3.1 | İki ayrı servis, paylaşılan anahtarla kimlik doğrulama | Çekirdek `app/` (port 8000), ajan `ajan/` (port 8001); anahtar kontrolü `app/servis_anahtari.py` `servis_anahtari_dogrula` (başlık `X-Servis-Anahtari`, yoksa ya da yanlışsa 401); iç API `app/ic_api.py`: `GET /ic/yerlesimler`, `GET /ic/hava`, `POST /ic/risk`, `POST /ic/rota`; ajanın istemcisi `ajan/cekirdek.py`; test `tests/test_ic_api.py` | Tamam |
 | 3.2 | Ajan soruyu çözümler, çekirdeği araç olarak çağırır, JSON döner | Ajanda `POST /api/sor` (`ajan/main.py` `sor`); akış `ajan/akis.py` `cevapla`; kural tabanlı çözümleyici `ajan/cozumleme.py` `coz`, `ANTHROPIC_API_KEY` varsa yapay zekâ ile çözümleme `ajan/yapay_zeka.py` `yz_ile_coz`; çekirdek araçları `ajan/cekirdek.py` (`yerlesimler`, `hava`, `rota`, `riskler`); cevapta `soru`, `cevap`, `rota`, `gerekce`, `hava_verisi`; test `tests/test_ajan_akis.py` | Tamam |
 | 3.3 | Sayıları yapay zeka uydurmaz | Maliyet, skor ve durum yalnızca çekirdekte hesaplanır (`app/risk.py`, `app/rota.py`) ve ajana `POST /ic/risk`, `POST /ic/rota` ile gelir; `ajan/` çekirdeğin kodunu içe aktarmaz (`tests/test_ajan_servisi.py` `test_ajan_cekirdegin_kodunu_kullanmaz`). Gerekçe `ajan/gerekce.py` `gerekce_yaz`: sayılar çekirdeğin cevabından olduğu gibi alınır, akış şablon gerekçeyi kullanır; isteğe bağlı yapay zekâ metni `gerekce_dogrula` ile denetlenir, tek uyuşmazlıkta şablona dönülür; test `tests/test_gerekce.py` | Tamam |
-| 3.4 | `docker compose up`, her serviste `/health`, adım logu | `docker-compose.yml` (anahtar, cekirdek, hava, ajan), `Dockerfile`, `ajan/Dockerfile`; `GET /health`: `app/main.py`, `ajan/main.py`, `app/hava_servisi.py`; adım logu `ajan/gunluk.py` `AdimGunlugu.adim`, `GET /api/gunluk/{istek_id}`; CI `docker` işi | Tamam |
+| 3.4 | `docker compose up`, her serviste `/health`, adım logu | `docker-compose.yml` (anahtar, cekirdek, hava, ajan; veritabanı kalıcı `veritabani` hacminde), `Dockerfile`, `ajan/Dockerfile`; `GET /health`: `app/main.py`, `ajan/main.py`, `app/hava_servisi.py`; adım logu `ajan/gunluk.py` `AdimGunlugu.adim`, `GET /api/gunluk/{istek_id}`; CI `docker` işi | Tamam |
 | 3.5 | Hava alınamazsa ajan çökmez, son bilinen veriyle cevap verir | `ajan/hava_yedegi.py` `hava_al` ve `HavaOnbellegi`: her başarılı alım saklanır; ajan açılışta 24 saatin havasını önbelleğe alır (`onbellegi_doldur`, `ajan/main.py` `havayi_onceden_al`), böylece hava kaynağı ilk sorudan önce kesilse de son bilinen veri hazırdır; hava kaynağına ulaşılamazsa son bilinen kayıtlarla cevap verilir ve `hava_verisi` "son bilinen (10:00 verisi)" olur; kaynağa açılışta da hiç ulaşılamadıysa açıklamalı 503 döner, ajan çalışmaya devam eder. Risk ve rotayı çekirdek bu kayıtlarla `POST /ic/risk` ve `POST /ic/rota` üzerinden hesaplar. Logda `hava_kesintisi`, `son_bilinen_hava_kullanildi`, `hava_yedegi_yok`; denemek için `docker compose stop hava`; test `tests/test_hava_yedegi.py`, `tests/test_hava_on_yukleme.py`; CI `docker` işi | Tamam |
 
 ### Sürpriz görevler
@@ -368,3 +455,5 @@ Her isterin kodda nerede olduğu. Üç modül tek projedir; modüller ayrı klas
 | S2 | Kâğıt görevi | Cihazsız, kâğıt üzerinde yapıldı | Repoda karşılığı yok |
 | S3 | Hata avı | Cevaplar ve düzeltilmiş kod panodaki formda; aynı kurallar `app/risk.py` içinde (`kar_puani`, `rakim_puani`, `buzlanma_puani`) | Repoda ayrı dosya yok |
 | S4 | Valilik kararı: gece ve çamur kuralı | `app/risk.py` (`gece_saati_mi`, `gece_puani`, `camur_puani`; `etkenler` içinde `gece` ve `camur`); varsayılan açık, `VALILIK_KURALLARI=0` kapatır; 5 sorgu `tests/test_s4_valilik.py` | Tamam |
+| S5 | Kirli veri: içe aktarma çökmez, bozuk kayıtları raporlar | `app/dogrulama.py` `dogrula()`, `app/seed.py` `aktar()` (`python -m app.seed --veri tests/veri/s5`); veri `tests/veri/s5/`; test `tests/test_s5_kirli_veri.py`. S5 dosyalarında 14 sorunlu kayıt raporlanır, sistem çökmez | Tamam |
+| K1 | Kâğıt kontrolü | Cihazsız, kâğıt üzerinde yapıldı | Repoda karşılığı yok |

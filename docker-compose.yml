@@ -27,8 +27,10 @@ services:
     <<: *cekirdek-imaji
     environment:
       <<: *anahtar
+      OPERATOR_ANAHTARI: ${OPERATOR_ANAHTARI:-}   # tanımlıysa durum değiştirmek bu anahtarı ister
     volumes:
       - anahtar:/anahtar:ro
+      - veritabani:/var/lib/kis-kalkani   # SQLite kalıcı: durum değişiklikleri ve geçmiş yeniden başlatmada kalır
     ports:
       - "8000:8000"
     depends_on:
@@ -90,3 +92,4 @@ services:
 
 volumes:
   anahtar:
+  veritabani:

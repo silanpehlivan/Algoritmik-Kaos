@@ -7,10 +7,18 @@ ulaşılamayan köyler hastanesiz kalmıştır. Hava verisi kullanılmaz.
 """
 from collections import deque
 
+from app import depo
+
 GECILEMEZ = {"kapali"}
 
 
 def hastaneye_ulasamayan_koyler(yerlesimler: list[dict], yollar: list[dict]) -> list[dict]:
+    """Çok kaynaklı BFS: bütün hastanelerden aynı anda başlanır.
+
+    Yollar çift yönlü olduğundan "köyden bir hastaneye yol var mı?" sorusu "bir hastaneden köye
+    ulaşılıyor mu?" ile aynıdır. Her köy için ayrı arama (16 arama) yerine tek geçişte cevap
+    bulunur: O(V + E). Mesafe sorulmadığı için Dijkstra gerekmez; ulaşılabilirlik yeterli.
+    """
     komsular: dict[str, list[str]] = {}
     for yol in yollar:
         if yol["durum"] in GECILEMEZ:
@@ -19,7 +27,7 @@ def hastaneye_ulasamayan_koyler(yerlesimler: list[dict], yollar: list[dict]) -> 
         komsular.setdefault(yol["bitis"], []).append(yol["baslangic"])
 
     kaynaklar = [y["id"] for y in yerlesimler if y["hastane"]]
-    ulasilan = set(kaynaklar)
+    ulasilan = set(kaynaklar)          # kuyruğa eklenirken işaretlenir: her düğüm en çok bir kez işlenir
     kuyruk = deque(kaynaklar)
     while kuyruk:
         for komsu in komsular.get(kuyruk.popleft(), ()):
@@ -35,8 +43,7 @@ def hastaneye_ulasamayan_koyler(yerlesimler: list[dict], yollar: list[dict]) -> 
 
 def rapor(conn) -> dict:
     """Veritabanındaki güncel yol durumlarına göre S1 raporu."""
-    yerlesimler = [dict(r) for r in conn.execute("SELECT id, ad, ilce, tur, hastane, nufus FROM yerlesimler")]
-    yollar = [dict(r) for r in conn.execute("SELECT id, baslangic, bitis, durum FROM yollar")]
+    yerlesimler, yollar = depo.graf(conn)
     koyler = hastaneye_ulasamayan_koyler(yerlesimler, yollar)
     return {
         "koyler": [{"id": k["id"], "ad": k["ad"], "ilce": k["ilce"], "nufus": k["nufus"]} for k in koyler],

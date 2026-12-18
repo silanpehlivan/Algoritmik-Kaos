@@ -12,6 +12,7 @@ Arama Dijkstra'dır: kaynaktan başlar, ilk çıkan hastane en ucuz olandır.
 """
 import heapq
 
+from app import depo
 from app.hava import saat_coz
 from app.risk import yol_durumlari
 
@@ -36,12 +37,19 @@ def en_yakin_hastane(yerlesimler: list[dict], yollar: list[dict], durumlar: dict
 
     yerlesimler: {id, hastane} içeren satırlar; yollar: {id, baslangic, bitis, uzunluk_km};
     durumlar: {yol_id: acik|riskli|kapali} (o saatteki son durum).
+
+    Algoritma: tek kaynaklı Dijkstra, ilk hastanede erken çıkış. Kenar ağırlıkları negatif
+    olmadığı için kuyruktan bir düğüm çıktığında ona giden en ucuz yol kesinleşmiştir; bu yüzden
+    kuyruktan çıkan ilk hastane en ucuz (en yakın) hastanedir, diğerlerine bakmaya gerek yoktur.
+    Karmaşıklık O((V + E) log V); V = 23 yerleşim, E = 30 yol.
     """
     if arac not in KULLANILABILIR:
         raise BilinmeyenArac(f"Geçersiz araç: {arac} (standart ya da 4x4)")
     izinli = KULLANILABILIR[arac]
     hastaneler = {y["id"] for y in yerlesimler if y["hastane"]}
 
+    # Komşuluk listesi yalnızca aracın kullanabileceği yollarla kurulur: kapalı yol (ve standart
+    # araç için riskli yol) grafa hiç girmez. Böylece arama sırasında ayrıca kontrol gerekmez.
     komsular: dict[str, list[tuple[str, float, dict]]] = {}
     for yol in yollar:
         durum = durumlar[yol["id"]]
@@ -59,15 +67,17 @@ def en_yakin_hastane(yerlesimler: list[dict], yollar: list[dict], durumlar: dict
     onceki: dict[str, tuple[str, dict]] = {}
     while kuyruk:
         maliyet, dugum = heapq.heappop(kuyruk)
+        # Tembel silme: heapq'da "önceliği azalt" yok. Daha ucuz yol bulununca düğüm yeniden
+        # eklenir; eski (pahalı) kayıt kuyruktan çıktığında burada atlanır.
         if maliyet > en_iyi[dugum]:
             continue
         if dugum in hastaneler:
             return _sonuc(kaynak, dugum, maliyet, onceki)
         for komsu, m, kenar in komsular.get(dugum, ()):
             yeni = maliyet + m
-            if yeni < en_iyi.get(komsu, float("inf")):
+            if yeni < en_iyi.get(komsu, float("inf")):   # gevşetme (relaxation)
                 en_iyi[komsu] = yeni
-                onceki[komsu] = (dugum, kenar)
+                onceki[komsu] = (dugum, kenar)              # yolu sonradan geriye izlemek için
                 heapq.heappush(kuyruk, (yeni, komsu))
 
     return {"sonuc": ULASILAMAZ, "hedef": None, "maliyet": None, "yollar": [], "adimlar": []}
@@ -90,12 +100,17 @@ def _sonuc(kaynak: str, hedef: str, maliyet: float, onceki: dict) -> dict:
     }
 
 
-def rota(conn, kaynak: str, arac: str, saat: str | int) -> dict:
-    """Veritabanındaki yerleşim ve yollarla, verilen saatteki durumlara göre en yakın hastane."""
+def rota(conn, kaynak: str, arac: str, saat: str | int,
+         hava_kayitlari: dict[str, dict] | None = None) -> dict:
+    """Veritabanındaki yerleşim ve yollarla, verilen saatteki durumlara göre en yakın hastane.
+
+    /api/rota ve /ic/rota (ajan) aynı fonksiyonu kullanır. `hava_kayitlari` ({ilçe: kayıt})
+    verilirse durumlar o havayla hesaplanır (İster 3.5); eksik ilçe varsa EksikHava.
+    """
     s = saat_coz(saat)  # geçersizse GecersizSaat
-    yerlesimler = [dict(r) for r in conn.execute("SELECT id, ad, hastane FROM yerlesimler")]
-    yollar = [dict(r) for r in conn.execute("SELECT id, baslangic, bitis, uzunluk_km FROM yollar")]
-    sonuc = en_yakin_hastane(yerlesimler, yollar, yol_durumlari(conn, s), kaynak, arac)
+    durumlar = yol_durumlari(conn, s, hava_kayitlari)
+    yerlesimler, yollar = depo.graf(conn)
+    sonuc = en_yakin_hastane(yerlesimler, yollar, durumlar, kaynak, arac)
     adlar = {y["id"]: y["ad"] for y in yerlesimler}
     return {
         "kaynak": kaynak,

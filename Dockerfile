@@ -21,5 +21,6 @@ RUN useradd --system --uid 10001 --no-create-home servis \
 USER servis
 
 EXPOSE 8000
-# Her açılışta JSON verisi veritabanına aktarılır, sonra API başlar.
-CMD ["sh", "-c", "python -m app.seed && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+# Veritabanı boşsa (ilk açılış) JSON verisi aktarılır, sonra API başlar. Veritabanı compose'da
+# kalıcı hacimdedir: yeniden başlatmada elle yapılan durum değişiklikleri ve geçmiş korunur.
+CMD ["sh", "-c", "python -m app.seed --bos-ise && exec uvicorn app.main:app --host 0.0.0.0 --port 8000"]
