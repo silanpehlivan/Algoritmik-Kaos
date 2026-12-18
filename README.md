@@ -36,6 +36,7 @@ Bitlis'in köylerini ve yollarını tanıyan, havaya göre yolların riskini hes
 **Extra features.**
 
 - **Safest departure time** (`GET /api/kalkis-saati?kaynak=K08&arac=4x4`): runs the route for all 24 hours and reports the earliest reachable hour and the cheapest one, e.g. *"Sarıçiçek, 4x4: earliest departure 06:00 (Mutki, cost 33); cheapest 07:00 (Mutki, cost 29)"*. In the route panel each hour is a button that switches the map to that hour.
+- **Road info card**: clicking a road shows its type, length, the hour's weather, the risk factors and the *felt distance* (the routing weight: real length on open roads, ×1.5 on risky roads, impassable when closed).
 - **3D terrain map** (default view of the map panel, full screen at `/3d`): MapLibre GL with open elevation tiles, synced with the hour picker; roads are drawn on the mountains in their risk colour for the chosen hour, so the passes above 1800 m (altitude rule) are visible at a glance. It needs internet access; the main 2D map does not depend on it.
 
 **Run it.**
@@ -415,6 +416,12 @@ Ana ekranda harita panelinin varsayılan görünümü **3D Harita**'dır; "Görs
 
 3D görünüm internet ister; kütüphane ya da yükseklik verisi gelmezse uyarı gösterir. Hastane rotası 2D haritada çizilir: "Haritada göster" düğmesi Görsel Harita'ya geçer. 2D harita 3D'ye bağlı değildir, internetsiz de çalışır.
 
+### Yol bilgi kartı
+
+3D haritada bir yola tıklanınca bilgi kartı açılır: yol no ve uçları, durum ve skor, gerçek uzunluk, **hissedilen uzaklık**, yol tipi, en yüksek nokta, o saatin havası ve puan getiren risk etkenleri ("Toprak yol (+2)", "Buzlanma: −11 °C (+1)", "Gece kuralı, Valilik kararı (+1)" gibi). 2D haritadaki yol detayında da hissedilen uzaklık satırı vardır.
+
+Hissedilen uzaklık, rotanın o yola verdiği ağırlıktır: açık yolda gerçek uzunluk, riskli yolda 1,5 katı (8 km riskli yol 12 km gibi), kapalı yolda "geçilemez". Dijkstra'nın kullandığı `yol_maliyeti` ile aynı kuraldır (`app/rota.py` `hissedilen_uzaklik`, `yol_karti`), bu yüzden bir rotanın maliyeti, kartlardaki hissedilen uzaklıkların toplamıdır. Alanlar `GET /api/risk` ve `/api/risk/{yol_id}` cevabında `hissedilen_km` ve `aciklamalar` olarak gelir; ajanın kullandığı `/ic/risk` de aynısını döner. Test: `tests/test_yol_karti.py`.
+
 ## S5: Kirli veri
 
 İçe aktarma kayıtları veritabanına yazmadan önce `app/dogrulama.py` `dogrula()` ile denetler. Bozuk kayıt atlanır ve raporlanır; sağlam kayıtlar aktarılır, sistem çökmez.
@@ -490,3 +497,4 @@ Her isterin kodda nerede olduğu. Üç modül tek projedir; modüller ayrı klas
 |---|---|---|---|
 | E1 | En güvenli kalkış saati | `GET /api/kalkis-saati`, `app/rota.py` `kalkis_saatleri()`, Hastane Rotası ekranında 24 saatlik şerit (`app/static/rota.js`) | Tamam |
 | E2 | 3D arazi haritası | Ana ekranda harita panelinin varsayılan görünümü (`app/static/index.html` `#uc-harita`, saat eşlemesi `app/static/erisim.js`); tam ekran `/3d`, `app/static/uc-boyut.html` (MapLibre GL, açık yükseklik verisi) | Tamam |
+| E3 | Yol bilgi kartı: tip, etkenler, gerçek ve hissedilen uzaklık | `app/rota.py` `hissedilen_uzaklik`, `yol_karti`; `app/risk.py` `etken_aciklamalari`; `GET /api/risk` alanları `hissedilen_km`, `aciklamalar`; 3D kart `app/static/uc-boyut.html` `yolKarti`; 2D `app/static/detay.js` | Tamam |

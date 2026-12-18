@@ -19,7 +19,7 @@ from app.db import connect, init_schema
 from app.erisim import rapor as erisim_raporu
 from app.hava import GecersizSaat, hava_listesi, saat_coz
 from app.risk import tum_yollarin_riski, yol_riski
-from app.rota import kalkis_onerisi_metni, kalkis_saatleri, rota as rota_bul
+from app.rota import kalkis_onerisi_metni, kalkis_saatleri, rota as rota_bul, yol_karti
 from app.kapatma import BilinmeyenYol, kapatmalari_uygula
 from app.servis_anahtari import operator_dogrula
 
@@ -227,12 +227,13 @@ def risk_listesi(saat: str, durum: Durum | None = None):
     """İster 2.2: verilen saatte tüm yolların risk skoru, etken dökümü ve durumu.
 
     `durum` manuel durum kurallarından sonraki son durumdur; `?durum=` ile süzülebilir.
+    Her kayıtta ayrıca `hissedilen_km` ve `aciklamalar` (yol bilgi kartı) bulunur.
     """
     try:
         sonuc = tum_yollarin_riski(conn, saat)
     except GecersizSaat as e:
         raise HTTPException(400, str(e))
-    return [r for r in sonuc if durum is None or r["durum"] == durum]
+    return [yol_karti(r) for r in sonuc if durum is None or r["durum"] == durum]
 
 
 @app.get("/api/risk/{yol_id}")
@@ -240,7 +241,7 @@ def yol_risk_detayi(yol_id: str, saat: str):
     """İster 2.2: tek yolun verilen saatteki risk skoru ve durumu."""
     yol = yol_getir(yol_id)
     try:
-        return yol_riski(yol, saat_coz(saat))
+        return yol_karti(yol_riski(yol, saat_coz(saat)))
     except GecersizSaat as e:
         raise HTTPException(400, str(e))
 

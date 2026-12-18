@@ -147,3 +147,31 @@ def tum_yollarin_riski(conn, saat: str | int, hava_kayitlari: dict[str, dict] | 
 def yol_durumlari(conn, saat: str | int, hava_kayitlari: dict[str, dict] | None = None) -> dict[str, str]:
     """Rota (2.3) için: {yol_id: o saatteki son durum}."""
     return {r["id"]: r["durum"] for r in tum_yollarin_riski(conn, saat, hava_kayitlari)}
+
+
+TIP_ADI = {"asfalt": "Asfalt", "stabilize": "Stabilize", "toprak": "Toprak"}
+
+
+def etken_aciklamalari(r: dict) -> list[str]:
+    """`yol_riski` sonucunu insanın okuyacağı maddelere çevirir (yol bilgi kartı için).
+
+    Yalnızca puan getiren etkenler yazılır; her madde hangi ölçümden geldiğini söyler.
+    Örnek: ["Toprak yol (+2)", "Kar 29 cm (+1)", "Buzlanma: −11 °C (+1)", ...]
+    """
+    e, h = r["etkenler"], r["hava"]
+    maddeler = [f"{TIP_ADI.get(r['tip'], r['tip'])} yol" + (f" (+{e['yol_tipi']})" if e["yol_tipi"] else "")]
+    if e["kar"]:
+        maddeler.append(f"Kar {h['kar_cm']:g} cm (+{e['kar']})")
+    if e["ruzgar"]:
+        maddeler.append(f"Rüzgâr {h['ruzgar_kmh']:g} km/s (+{e['ruzgar']})")
+    if e["rakim"]:
+        maddeler.append(f"Yüksek geçit: {r['en_yuksek_rakim_m']} m (+{e['rakim']})")
+    if e["buzlanma"]:
+        maddeler.append(f"Buzlanma: {h['sicaklik_c']:g} °C (+{e['buzlanma']})".replace("-", "−"))
+    if e.get("gece"):
+        maddeler.append(f"Gece kuralı, Valilik kararı (+{e['gece']})")
+    if e.get("camur"):
+        maddeler.append(f"Çamur: toprak yol, {h['sicaklik_c']:g} °C (+{e['camur']})")
+    if r["manuel_durum"] != "acik":
+        maddeler.append(f"Operatör kararı: {r['manuel_durum']}")
+    return maddeler

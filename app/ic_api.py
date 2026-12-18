@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 
 from app.hava import GecersizSaat, hava_listesi, saat_coz
 from app.risk import EksikHava, tum_yollarin_riski
+from app.rota import yol_karti
 from app import depo
 from app.rota import rota
 from app.servis_anahtari import servis_anahtari_dogrula
@@ -106,7 +107,7 @@ def router_kur(baglanti) -> APIRouter:
                 raise HTTPException(404, f"Yol bulunamadı: {', '.join(bilinmeyen)}")
             istenen = set(istek.yollar)
             sonuc = [r for r in sonuc if r["id"] in istenen]
-        return sonuc
+        return [yol_karti(r) for r in sonuc]
 
     @router.post("/rota", responses={404: _hata("Kaynak yerleşim bulunamadı")})
     def ic_rota(istek: RotaIstegi):

@@ -18,6 +18,14 @@
     .gosterge span { display: inline-block; margin-right: .6rem; font-size: .8rem; }
     .gosterge i { display: inline-block; width: 1.4rem; height: 0; margin-right: .25rem; vertical-align: middle; border-top: 4px solid; }
     .uyari { color: #b01f1f; font-weight: 600; }
+    /* Yol bilgi kartı (yola tıklanınca) */
+    .kart { min-width: 15rem; font-size: .85rem; line-height: 1.35; }
+    .kart h2 { margin: 0 0 .25rem; font-size: .95rem; }
+    .kart .rozet { display: inline-block; padding: .05rem .45rem; border-radius: 4px; color: #fff; font-weight: 600; }
+    .kart dl { display: grid; grid-template-columns: auto 1fr; gap: .1rem .6rem; margin: .4rem 0; }
+    .kart dt { color: #475d74; } .kart dd { margin: 0; font-weight: 600; }
+    .kart ul { margin: .2rem 0 0; padding-left: 1.1rem; }
+    .kart .soluk { color: #475d74; font-size: .78rem; }
     a { color: #1d5c9c; }
     .yer { width: 12px; height: 12px; border: 2px solid #fff; border-radius: 50%; background: #10294a; box-shadow: 0 0 3px #000; cursor: pointer; }
     .yer.hastane { width: 16px; height: 16px; background: #1a4fd6; }
@@ -93,12 +101,44 @@
 
       let yerler = new Map();
       let yollar = [];
+      let riskKaydi = new Map(); // yol id -> /api/risk kaydı (kart için; GeoJSON özellikleri iç içe veri taşımaz)
+      const DURUM_ADI = { acik: "Açık", riskli: "Riskli", kapali: "Kapalı" };
+      const km = (x) => `${String(x).replace(".", ",")} km`;
+      const oge = (etiket, ozellik = {}, ...cocuklar) => {
+        const e = Object.assign(document.createElement(etiket), ozellik);
+        e.append(...cocuklar);
+        return e;
+      };
+
+      // Ek geliştirme: yol bilgi kartı. Bütün sayılar çekirdekten gelir (/api/risk: hissedilen_km, aciklamalar).
+      function yolKarti(id) {
+        const r = riskKaydi.get(id);
+        const ad = `${yerler.get(r.baslangic).ad} – ${yerler.get(r.bitis).ad}`;
+        const hissedilen = r.hissedilen_km === null ? "Geçilemez (yol kapalı)"
+          : r.durum === "riskli" ? `${km(r.hissedilen_km)} (riskli yol 1,5 kat sayılır)` : km(r.hissedilen_km);
+        const rozet = oge("span", { className: "rozet", textContent: `${DURUM_ADI[r.durum]} · skor ${r.skor}` });
+        rozet.style.background = RENK[r.durum];
+        const satirlar = [
+          ["Gerçek uzunluk", km(r.uzunluk_km)],
+          ["Hissedilen uzaklık", hissedilen],
+          ["Yol tipi", r.tip[0].toUpperCase() + r.tip.slice(1)],
+          ["En yüksek nokta", `${r.en_yuksek_rakim_m} m`],
+          ["Hava", `kar ${r.hava.kar_cm} cm, rüzgâr ${r.hava.ruzgar_kmh} km/s, ${r.hava.sicaklik_c} °C`],
+        ];
+        return oge("div", { className: "kart" },
+          oge("h2", { textContent: `${r.id} · ${ad}` }),
+          rozet, oge("span", { className: "soluk", textContent: `  saat ${r.saat}` }),
+          oge("dl", {}, ...satirlar.flatMap(([a, b]) => [oge("dt", { textContent: a }), oge("dd", { textContent: b })])),
+          oge("strong", { textContent: "Risk etkenleri" }),
+          oge("ul", {}, ...r.aciklamalar.map((m) => oge("li", { textContent: m }))));
+      }
 
       async function yollariCiz() {
         durum.textContent = "Risk verisi alınıyor…";
         // Durumlar çekirdeğin risk motorundan (/api/risk) gelir; bu sayfa hesap yapmaz.
         const riskler = await getir("/api/risk?saat=" + secim.value);
         const durumu = new Map(riskler.map((r) => [r.id, r]));
+        riskKaydi = durumu;
         const veri = {
           type: "FeatureCollection",
           features: yollar.map((y) => {
@@ -121,10 +161,11 @@
               layout: { "line-cap": "round" },
               paint: { "line-color": ["get", "renk"], "line-width": 5, ...(dizi ? { "line-dasharray": dizi } : {}) } });
             harita.on("click", "yollar-" + d, (o) => {
-              const p = o.features[0].properties;
-              new maplibregl.Popup().setLngLat(o.lngLat)
-                .setText(`${p.id} ${p.ad}: ${p.durum} (skor ${p.skor}, saat ${secim.value}:00)`).addTo(harita);
+              new maplibregl.Popup({ maxWidth: "22rem" }).setLngLat(o.lngLat)
+                .setDOMContent(yolKarti(o.features[0].properties.id)).addTo(harita);
             });
+            harita.on("mouseenter", "yollar-" + d, () => { harita.getCanvas().style.cursor = "pointer"; });
+            harita.on("mouseleave", "yollar-" + d, () => { harita.getCanvas().style.cursor = ""; });
           }
         }
         const sayi = (d) => riskler.filter((r) => r.durum === d).length;

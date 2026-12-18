@@ -147,6 +147,9 @@ const Detay = (() => {
         bilgiler([
           ["Yol no", y.id],
           ["Uzunluk", sayi(y.uzunluk_km) + " km"],
+          // Ek geliştirme: rotanın bu yola verdiği ağırlık (riskli ×1,5, kapalı geçilemez); API'den gelir.
+          ["Hissedilen uzaklık", y.hissedilen_km == null ? "Geçilemez (yol kapalı)"
+            : sayi(y.hissedilen_km) + " km" + (y.durum === "riskli" ? " (riskli yol 1,5 kat sayılır)" : "")],
           ["Tip", TIP[y.tip]],
           ["En yüksek nokta", sayi(y.en_yuksek_rakim_m) + " m"],
           ["Hava bölgesi", y.hava_bolgesi],

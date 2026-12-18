@@ -14,7 +14,7 @@ import heapq
 
 from app import depo
 from app.hava import saat_coz
-from app.risk import yol_durumlari
+from app.risk import etken_aciklamalari, yol_durumlari
 
 ULASILAMAZ = "ULAŞILAMAZ"
 ULASILDI = "ULAŞILDI"
@@ -29,6 +29,25 @@ class BilinmeyenArac(ValueError):
 
 def yol_maliyeti(uzunluk_km: float, durum: str) -> float:
     return uzunluk_km * (RISKLI_CARPAN if durum == "riskli" else 1)
+
+
+def hissedilen_uzaklik(uzunluk_km: float, durum: str) -> float | None:
+    """Yol bilgi kartındaki "hissedilen uzaklık": rotanın bu yola verdiği ağırlık (km cinsinden).
+
+    Açık yolda gerçek uzunluk, riskli yolda ×1,5 (yavaş ve dikkatli sürüş), kapalı yolda None
+    (geçilemez). Dijkstra'nın kullandığı `yol_maliyeti` ile aynı kuraldır; kart ile rota çelişmez.
+    """
+    return None if durum == "kapali" else round(yol_maliyeti(uzunluk_km, durum), 2)
+
+
+def yol_karti(r: dict) -> dict:
+    """Risk sonucuna yol bilgi kartı alanlarını ekler (ek geliştirme; /api/risk ve /ic/risk).
+
+    hissedilen_km  rotanın bu yola verdiği ağırlık: açıkta gerçek km, riskli ×1,5, kapalıda None
+    aciklamalar    puan getiren etkenlerin okunur hali ("Toprak yol (+2)", "Buzlanma: −11 °C (+1)")
+    """
+    return {**r, "hissedilen_km": hissedilen_uzaklik(r["uzunluk_km"], r["durum"]),
+            "aciklamalar": etken_aciklamalari(r)}
 
 
 def en_yakin_hastane(yerlesimler: list[dict], yollar: list[dict], durumlar: dict[str, str],
