@@ -217,6 +217,8 @@ dt { color: var(--soluk); } dd { margin: 0; overflow-wrap: anywhere; }
 #ozet strong { font-size: 1.1rem; }
 #ozet li:empty { display: none; }
 #ozet li.ozet-saat { border-style: dashed; background: none; }
+#ozet { min-width: 0; }
+#ozet li { min-width: 0; max-width: 100%; flex-wrap: wrap; overflow-wrap: anywhere; }
 #ozet .ozet-s1 { border-color: #ffffff70; }
 #ozet .ozet-s1 small { display: inline; color: #c3d9ec; font-size: .8rem; }
 .kontrast #ozet li { border-color: #fff; background: none; }
@@ -252,7 +254,9 @@ html[data-tema="koyu"]:not(.kontrast) #harita path[stroke="#d02c2c"] { stroke: v
 /* ---------- ısı haritası (isi.js): yolların altında kalır, tıklamayı engellemez ---------- */
 .leaflet-heatmap-layer { pointer-events: none; opacity: .6; }
 .katman-secici { display: flex; align-items: center; gap: .4rem; padding: .25rem .75rem; font-size: 1rem; color: var(--yazi); }
-.katman-secici select { width: auto; margin: 0; }
+.katman-secici { flex-wrap: wrap; max-width: 100%; }
+.katman-secici select { width: auto; min-width: 0; max-width: 100%; margin: 0; }
+.tema-secici { flex-wrap: wrap; max-width: 100%; }
 #isi-gosterge { margin: 0; padding: .4rem .75rem; border-top: 1px solid var(--buz-koyu); background: var(--yuzey); font-size: .875rem; }
 #gorsel-harita[hidden] ~ #isi-gosterge { display: none; }
 

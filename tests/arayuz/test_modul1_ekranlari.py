@@ -36,9 +36,11 @@ def test_harita_gercek_veriyi_cizer(sayfa, sunucu):
     assert len(yollar) == 30  # her çift yönlü yol bir kez
     assert sayfa.locator("#harita .isaret.merkez.hastane").count() == 7
     assert sayfa.locator("#harita .isaret.koy").count() == 16
+    # Özet kartları: yerleşim, hastane, yol, açık, riskli, kapalı, S1'de ulaşamayan köy (hepsi API'den)
     sayilar = [int(s) for s in sayfa.locator("#ozet strong").all_inner_texts()]
     durumlar = Counter(y["durum"] for y in yollar)
-    assert sayilar == [30, durumlar["acik"], durumlar["riskli"], durumlar["kapali"]]
+    s1 = sunucu.al("/analiz/hastaneye-ulasamayan-koyler")["koy_sayisi"]
+    assert sayilar == [23, 7, 30, durumlar["acik"], durumlar["riskli"], durumlar["kapali"], s1]
 
 
 def test_isaretler_gercek_koordinatlara_gore_dizilir_ve_ekrana_sigar(sayfa, sunucu):
