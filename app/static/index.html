@@ -7,6 +7,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="/static/stil.css">
+  <script src="/static/tema.js"></script>
 </head>
 <body>
   <a class="atla" href="#ana">Ana içeriğe geç</a>
@@ -29,6 +30,11 @@
       <span id="sesli-mod-ipucu" class="gizli-metin">Görme engelli kullanıcılar için. Açıkken bilgiler kendiliğinden sesli okunur ve sesli komut verilebilir. Kısayol: Alt, Shift ve S.</span>
       <a href="/docs">API belgesi</a>
       <button type="button" id="erisim-dugme" aria-expanded="false" aria-controls="erisim-menu">Erişilebilirlik</button>
+      <div class="tema-secici" role="group" aria-label="Tema">
+        <button type="button" data-tema-secim="acik" aria-pressed="false"><span aria-hidden="true">☀</span> Açık</button>
+        <button type="button" data-tema-secim="koyu" aria-pressed="false"><span aria-hidden="true">☾</span> Koyu</button>
+        <button type="button" data-tema-secim="sistem" aria-pressed="true"><span aria-hidden="true">◐</span> Sistem</button>
+      </div>
     </div>
   </header>
 
@@ -129,6 +135,15 @@
           <select id="saat" autocomplete="off"></select>
           <button type="button" data-adim="1" aria-label="Sonraki saat">›</button>
         </div>
+        <label class="katman-secici">Katman
+          <select id="katman" autocomplete="off">
+            <option value="yol">Yol durumları (ısı haritası kapalı)</option>
+            <option value="risk">Risk ısı haritası</option>
+            <option value="kar">Kar kalınlığı</option>
+            <option value="sicaklik">Sıcaklık</option>
+            <option value="ruzgar">Rüzgâr</option>
+          </select></label>
+        <button type="button" id="tam-ekran" class="ikincil" aria-pressed="false" hidden>Tam ekran</button>
         <div id="saat-uyari"></div>
       </div>
 
@@ -144,6 +159,7 @@
           <span id="gosterge-rota" hidden><i class="cizgi-rota"></i>Hastane rotası</span>
         </div>
       </div>
+      <p id="isi-gosterge" role="status" hidden></p>
       <p id="altlik-uyari" role="status" hidden></p>
 
       <div id="metin-harita" hidden>
@@ -180,6 +196,7 @@
   <div id="duyuru" class="gizli-metin" aria-live="polite"></div>
 
   <script src="/static/vendor/leaflet/leaflet.js"></script>
+  <script src="/static/vendor/leaflet-heat/leaflet-heat.js"></script>
   <script src="/static/ortak.js"></script>
   <script src="/static/saat.js"></script>
   <script src="/static/hava.js"></script>
@@ -193,5 +210,6 @@
   <script src="/static/metin-harita.js"></script>
   <script src="/static/uygulama.js"></script>
   <script src="/static/sesli-mod.js"></script>
+  <script src="/static/isi.js"></script>
 </body>
 </html>
