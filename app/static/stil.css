@@ -249,6 +249,13 @@ html[data-tema="koyu"]:not(.kontrast) #harita path[stroke="#1f8a4c"] { stroke: v
 html[data-tema="koyu"]:not(.kontrast) #harita path[stroke="#e07b00"] { stroke: var(--riskli); }
 html[data-tema="koyu"]:not(.kontrast) #harita path[stroke="#d02c2c"] { stroke: var(--kapali); }
 
+/* ---------- ısı haritası (isi.js): yolların altında kalır, tıklamayı engellemez ---------- */
+.leaflet-heatmap-layer { pointer-events: none; opacity: .6; }
+.katman-secici { display: flex; align-items: center; gap: .4rem; padding: .25rem .75rem; font-size: 1rem; color: var(--yazi); }
+.katman-secici select { width: auto; margin: 0; }
+#isi-gosterge { margin: 0; padding: .4rem .75rem; border-top: 1px solid var(--buz-koyu); background: var(--yuzey); font-size: .875rem; }
+#gorsel-harita[hidden] ~ #isi-gosterge { display: none; }
+
 /* ---------- dar düzen: üstte harita, altta liste, alttan açılan detay ---------- */
 .dar body { height: auto; min-height: 100dvh; }
 .dar main { display: flex; flex-direction: column; }

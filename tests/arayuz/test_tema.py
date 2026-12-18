@@ -115,3 +115,25 @@ def test_tam_ekran_harita(sayfa):
     sayfa.get_by_role("button", name="Tam ekrandan çık").click()
     sayfa.wait_for_function("document.fullscreenElement === null")
     expect(sayfa.locator("#listeler")).to_be_visible()
+
+
+def test_isi_haritasi_katmanlari_api_verisiyle_cizilir(sayfa, sunucu):
+    isi, gosterge = sayfa.locator("#harita canvas.leaflet-heatmap-layer"), sayfa.locator("#isi-gosterge")
+    yollar = sayfa.locator("#harita .leaflet-overlay-pane path").count()
+    sayfa.select_option("#katman", "risk")
+    expect(isi).to_have_count(1)
+    skorlar = [y["skor"] for y in sunucu.al("/risk?saat=07")]
+    expect(gosterge).to_contain_text(f"skorlar {min(skorlar)} ile {max(skorlar)} arasında")
+    assert sayfa.locator("#harita .leaflet-overlay-pane path").count() == yollar  # yollar görünür kalır
+    sayfa.select_option("#saat", "03")  # saat değişince güncellenir
+    skorlar = [y["skor"] for y in sunucu.al("/risk?saat=03")]
+    expect(gosterge).to_contain_text(f"03:00")
+    expect(gosterge).to_contain_text(f"skorlar {min(skorlar)} ile {max(skorlar)} arasında")
+    for katman, birim in (("kar", "cm"), ("sicaklik", "°C"), ("ruzgar", "km/sa")):
+        sayfa.select_option("#katman", katman)
+        expect(gosterge).to_contain_text(birim)
+        expect(gosterge).to_contain_text("Tahmini görselleştirme")
+        expect(isi).to_have_count(1)
+    sayfa.select_option("#katman", "yol")
+    expect(isi).to_have_count(0)
+    expect(gosterge).to_be_hidden()

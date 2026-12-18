@@ -131,6 +131,14 @@
           <select id="saat" autocomplete="off"></select>
           <button type="button" data-adim="1" aria-label="Sonraki saat">›</button>
         </div>
+        <label class="katman-secici">Katman
+          <select id="katman" autocomplete="off">
+            <option value="yol">Yol durumları (ısı haritası kapalı)</option>
+            <option value="risk">Risk ısı haritası</option>
+            <option value="kar">Kar kalınlığı</option>
+            <option value="sicaklik">Sıcaklık</option>
+            <option value="ruzgar">Rüzgâr</option>
+          </select></label>
         <button type="button" id="tam-ekran" class="ikincil" aria-pressed="false" hidden>Tam ekran</button>
         <div id="saat-uyari"></div>
       </div>
@@ -147,6 +155,7 @@
           <span id="gosterge-rota" hidden><i class="cizgi-rota"></i>Hastane rotası</span>
         </div>
       </div>
+      <p id="isi-gosterge" role="status" hidden></p>
       <p id="altlik-uyari" role="status" hidden></p>
 
       <div id="metin-harita" hidden>
@@ -183,6 +192,7 @@
   <div id="duyuru" class="gizli-metin" aria-live="polite"></div>
 
   <script src="/static/vendor/leaflet/leaflet.js"></script>
+  <script src="/static/vendor/leaflet-heat/leaflet-heat.js"></script>
   <script src="/static/ortak.js"></script>
   <script src="/static/saat.js"></script>
   <script src="/static/hava.js"></script>
@@ -195,5 +205,6 @@
   <script src="/static/rota.js"></script>
   <script src="/static/metin-harita.js"></script>
   <script src="/static/uygulama.js"></script>
+  <script src="/static/isi.js"></script>
 </body>
 </html>

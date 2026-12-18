@@ -283,5 +283,5 @@ const Harita = (() => {
     secilenleriGoster();
   }).observe($("#harita"));
 
-  return { yerlesimleriCiz, yollariCiz, gorunurYap, secimiBirak, rotaCiz, rotaTemizle, rotaSoluk, rotayaGit, tumunuGoster, duzenDegisti };
+  return { harita, yerlesimleriCiz, yollariCiz, gorunurYap, secimiBirak, rotaCiz, rotaTemizle, rotaSoluk, rotayaGit, tumunuGoster, duzenDegisti };
 })();

@@ -420,6 +420,10 @@ Yarışma verisinde (`data/`) her kayıt aktarılır; yalnızca "Veri notları"n
   - S1 kartı, hastaneye ulaşamayan köy ve nüfus: `GET /api/analiz/hastaneye-ulasamayan-koyler`. Bu rapor saatten bağımsızdır ve kartta bu yazılıdır.
 - **Tam ekran harita:** "Tam ekran" düğmesi haritayı, saat seçiciyi, göstergeyi ve detay panelini ekranı kaplayacak biçimde açar; Esc ile çıkılır.
 - **Hesaplanan rota:** Haritada daha belirgin bir bantla gösterilir.
+- **Isı haritası katmanları (Leaflet.heat):** Haritanın üstündeki "Katman" seçicisinden açılır; "Yol durumları" seçilince kapanır.
+  - Risk ısı haritası: yollar boyunca örnek noktalar, `GET /api/risk?saat=` skorlarıyla ağırlıklı.
+  - Kar, sıcaklık, rüzgâr: `GET /api/hava?saat=`. İlçe başına tek ölçüm olduğu için yalnızca ilçe merkezinde gösterilir ve "tahmini görselleştirme" olarak etiketlenir.
+  - Saat değişince güncellenir; haritanın altında gerçek değerler ve birimler yazar. Yollar, yerleşimler ve rota görünür kalır.
 - **Testler:** `tests/arayuz/test_tema.py`.
 
 ## İster tablosu
