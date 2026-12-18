@@ -23,3 +23,63 @@ jobs:
         run: pip install -r requirements.txt
       - name: Testleri çalıştır
         run: python -m pytest -q
+
+  docker:
+    # İster 3.4: docker compose up ile servisler ayağa kalkıyor mu, aralarındaki anahtar çalışıyor mu.
+    name: docker compose
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Servisleri kur ve başlat
+        run: docker compose up --build -d
+      - name: Her serviste /health
+        run: |
+          for i in $(seq 1 60); do
+            curl -fsS localhost:8001/health && break
+            sleep 2
+          done
+          for port in 8000 8001 8002; do curl -fsS "localhost:$port/health"; echo; done
+          curl -fsS localhost:8001/health | grep -q '"cekirdek":"ok"'
+      - name: Paylaşılan anahtar olmadan iç API kapalı
+        run: |
+          kod=$(curl -s -o /dev/null -w '%{http_code}' -X POST localhost:8000/ic/rota \
+            -H 'Content-Type: application/json' -d '{"kaynak":"K06","arac":"4x4","saat":"10"}')
+          test "$kod" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' 'localhost:8002/hava?saat=10')" = 401
+      - name: Ajan çekirdeği anahtarla araç olarak çağırıyor
+        run: |
+          docker compose exec -T -e PYTHONPATH=/srv ajan python - <<'PY'
+          import httpx
+          from ajan.ayarlar import ayarlari_oku
+          from ajan.cekirdek import CekirdekIstemcisi
+          from ajan.gunluk import AdimGunlugu
+          c = CekirdekIstemcisi(ayarlari_oku(), AdimGunlugu("ci"), httpx.Client())
+          hava = c.hava(10)
+          r = c.rota("K06", "4x4", 10, hava_kayitlari=hava)
+          assert len(hava) == 7 and r["sonuc"] == "ULAŞILDI" and r["hava_kaynagi"] == "istek", r
+          print("rota:", r["hedef_ad"], r["maliyet"], r["yollar"])
+          PY
+      - name: Hava servisi durunca hava aracı hata verir, çekirdek çalışmaya devam eder
+        run: |
+          docker compose stop hava
+          docker compose exec -T -e PYTHONPATH=/srv ajan python - <<'PY'
+          import httpx
+          from ajan.ayarlar import ayarlari_oku
+          from ajan.cekirdek import CekirdekIstemcisi
+          from ajan.gunluk import AdimGunlugu
+          from ajan.hatalar import HavaAlinamadi
+          c = CekirdekIstemcisi(ayarlari_oku(), AdimGunlugu("ci"), httpx.Client())
+          try:
+              c.hava(10)
+              raise SystemExit("hava servisi kapalıyken hava geldi")
+          except HavaAlinamadi as e:
+              print("beklenen:", e)
+          assert c.rota("K06", "4x4", 10)["sonuc"] == "ULAŞILDI"
+          PY
+          curl -fsS localhost:8001/health; echo
+      - name: Loglar
+        if: always()
+        run: docker compose logs --no-color
+      - name: Kapat
+        if: always()
+        run: docker compose down -v

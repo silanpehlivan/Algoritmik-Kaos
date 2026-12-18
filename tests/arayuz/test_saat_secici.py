@@ -171,10 +171,11 @@ def test_ornek_sonuclar_detayda_dogru(sayfa, sunucu, ornek):
     yol_detayi(sayfa, ornek["yol"])
     expect(sayfa.locator("#detay .risk h3")).to_have_text(f"Risk analizi, {ornek['saat']}")
     bilgi, etkenler = risk_bilgileri(sayfa)
-    assert bilgi["Nihai durum"] == DURUM[ornek["beklenen_durum"]]
-    assert bilgi["Risk skoru"] == str(ornek["beklenen_skor"])
-
+    # S4 (Valilik kararı) gece ve çamur puanı ekledi; organizatörün Modül 2 örnek sayıları
+    # karardan önceki kurallarla tests/test_risk.py'de doğrulanır. Burada ekran API'yle aynı mı?
     api = sunucu.al(f"/risk/{ornek['yol']}?saat={saat}")
+    assert bilgi["Nihai durum"] == DURUM[api["durum"]]
+    assert bilgi["Risk skoru"] == str(api["skor"])
     assert (bilgi["Hesaplanan durum"], bilgi["Manuel durum"]) == (DURUM[api["hesaplanan_durum"]], DURUM[api["manuel_durum"]])
     puan = {ad: str(p) for ad, p in api["etkenler"].items()}
     hava = api["hava"]

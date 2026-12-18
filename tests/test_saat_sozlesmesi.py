@@ -41,7 +41,8 @@ def test_her_saatte_butun_yollar_arayuzun_okudugu_alanlarla_gelir(istemci, saat)
         assert y["saat"] == f"{saat}:00"
         assert {y["durum"], y["hesaplanan_durum"], y["manuel_durum"]} <= DURUMLAR
         assert y["hava"].keys() == {"kar_cm", "ruzgar_kmh", "sicaklik_c"}
-        assert y["etkenler"].keys() == {"yol_tipi", "kar", "ruzgar", "rakim", "buzlanma"}
+        # S4 (Valilik kararı) iki etken ekledi: gece ve çamur.
+        assert y["etkenler"].keys() == {"yol_tipi", "kar", "ruzgar", "rakim", "buzlanma", "gece", "camur"}
 
 
 def test_elle_kapatilan_yol_24_saatin_hicbirinde_acilmaz(istemci):

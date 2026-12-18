@@ -1,0 +1,92 @@
+# İster 3.4: tek komutla ayağa kalkar:  docker compose up --build
+#
+#   çekirdek  http://localhost:8000   arayüz, /api, /docs; ajan için /ic (anahtarlı)
+#   ajan      http://localhost:8001   POST /api/sor, /docs, adım logu: /api/gunluk
+#   hava      http://localhost:8002   hava kaynağı (İster 3.5 denemesi: docker compose stop hava)
+#
+# Servisler arası anahtar ilk açılışta rastgele üretilir ve `anahtar` hacminde kalır;
+# repoda yoktur. İsterseniz .env dosyasına SERVIS_ANAHTARI=... yazın, o kullanılır.
+# Yapay zeka anahtarı gerekirse yine .env'den gelir (ör. ANTHROPIC_API_KEY=...).
+
+x-anahtar: &anahtar
+  SERVIS_ANAHTARI: ${SERVIS_ANAHTARI:-}
+  SERVIS_ANAHTARI_DOSYASI: /anahtar/servis_anahtari
+
+x-cekirdek-imaji: &cekirdek-imaji
+  build: .
+  image: kis-kalkani-cekirdek
+
+services:
+  anahtar:
+    <<: *cekirdek-imaji
+    command: ["python", "-m", "app.servis_anahtari", "/anahtar/servis_anahtari"]
+    volumes:
+      - anahtar:/anahtar
+
+  cekirdek:
+    <<: *cekirdek-imaji
+    environment:
+      <<: *anahtar
+    volumes:
+      - anahtar:/anahtar:ro
+    ports:
+      - "8000:8000"
+    depends_on:
+      anahtar:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+  hava:
+    <<: *cekirdek-imaji
+    command: ["uvicorn", "app.hava_servisi:app", "--host", "0.0.0.0", "--port", "8002"]
+    environment:
+      <<: *anahtar
+    volumes:
+      - anahtar:/anahtar:ro
+    ports:
+      - "8002:8002"
+    depends_on:
+      anahtar:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+  ajan:
+    build:
+      context: .
+      dockerfile: ajan/Dockerfile
+    image: kis-kalkani-ajan
+    environment:
+      <<: *anahtar
+      CEKIRDEK_URL: http://cekirdek:8000
+      HAVA_URL: http://hava:8002/hava
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    volumes:
+      - anahtar:/anahtar:ro
+    ports:
+      - "8001:8001"
+    depends_on:
+      anahtar:
+        condition: service_completed_successfully
+      cekirdek:
+        condition: service_healthy
+      hava:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 5s
+
+volumes:
+  anahtar:

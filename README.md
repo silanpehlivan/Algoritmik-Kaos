@@ -95,6 +95,7 @@ data/           yarışma verisi (yerlesimler.json, yollar.json)
 data/ornek/     örnek veri (yarışma verisi yoksa kullanılır)
 tests/          API testleri
 tests/arayuz/   tarayıcı testleri (harita, erişilebilirlik, ses, canlı güncelleme)
+ajan/           ajan servisi (Modül 3): çekirdeği HTTP ile çağırır, app/ paketini kullanmaz
 ```
 
 ## Veri notları
@@ -161,6 +162,15 @@ Her yolun riski, yolun `hava_bolgesi` ilçesinin o saatteki havasıyla hesaplan�
 | Rakım | yolun en yüksek noktası 1800 m ve üzeri | +1 |
 | Buzlanma | sıcaklık −10 °C ve altı | +1 |
 
+**S4, Valilik kararı** (diğer kurallar aynen geçerli):
+
+| Etken | Koşul | Puan |
+|---|---|---|
+| Gece | 22:00–06:00 (22:00 dahil, 06:00 hariç) ve yolun en yüksek noktası 1800 m ve üzeri | +1 |
+| Çamur | toprak yolda sıcaklık 0 °C'nin üzerinde | +1 |
+
+Karar varsayılan olarak yürürlüktedir; `etkenler` dökümünde `gece` ve `camur` olarak görünür. `VALILIK_KURALLARI=0` ortam değişkeni bu iki kuralı kapatır. Organizatörün Modül 2 örnekleri karardan önceki kurallarla hesaplandığı için testleri bu ayarla doğrulanır. S4 sorguları `tests/test_s4_valilik.py` dosyasında: K15 05:00 ULAŞILAMAZ; K15 06:00 GUR, 19,5, Y29 + Y28; K10 01:00 AHL, 30, Y24 + Y23; K12 23:00 ADC, 25, Y26 + Y25; Y22 12:00 skor 5, kapalı.
+
 Skor 0–2 açık, 3–4 riskli, 5 ve üzeri kapalı. Manuel durum `yollar.durum` sütunundan gelir: elle kapalı yapılan yol hava ne olursa olsun kapalı, elle riskli işaretlenen yol en az riskli sayılır.
 
 | Metot | Adres | Açıklama |
@@ -195,3 +205,81 @@ Sol paneldeki **Hastane Rotası** sekmesinde başlangıç yerleşimi ve araç ti
 - **Yeniden hesaplama:** saat ya da bir yolun durumu değişince rota "güncel değil" diye işaretlenir ve kendiliğinden yenilenir. Yanıt gelmezse uyarı ve "Tekrar dene" kalır.
 - **Erişilebilirlik:** aynı rota Erişilebilir Harita'da metin olarak durur ve düğmeyle sesli okunur.
 - Aynı sekmedeki **Hastaneye ulaşamayan köyler** S1 raporudur (`/api/analiz/hastaneye-ulasamayan-koyler`): yalnızca elle kapatılan yollara bakar, saate ve havaya bağlı değildir.
+
+## Modül 3: Karar ajanı ve servisler
+
+İki ayrı servis var. Ajan, çekirdeğin koduna ya da veritabanına erişmez; çekirdeği yalnızca HTTP üzerinden, paylaşılan anahtarla çağırır. Maliyet, skor ve durumları çekirdek hesaplar.
+
+| Servis | Kod | Port | İçerik |
+|---|---|---|---|
+| Çekirdek | `app/` | 8000 | Veri + risk + rota; arayüz ve `/api/*` aynen; ajan için `/ic/*` |
+| Ajan | `ajan/` | 8001 | `POST /api/sor`: doğal dildeki soru → gerekçeli JSON |
+| Hava | `app/hava_servisi.py` | 8002 | Hava kaynağı: `GET /hava?saat=` (gerçekte dış kaynak; ajan havayı buradan alır) |
+
+### Tek komutla çalıştırma (3.4)
+
+Gereksinim: Docker ve Docker Compose v2.
+
+```bash
+docker compose up --build
+```
+
+- Arayüz: http://localhost:8000, çekirdek API belgesi: http://localhost:8000/docs
+- Ajan: http://localhost:8001/docs (`POST /api/sor`)
+- Her serviste `GET /health`: http://localhost:8000/health, http://localhost:8001/health, http://localhost:8002/health
+
+İlk açılışta `anahtar` servisi rastgele bir servis anahtarı üretip paylaşılan bir Docker hacmine yazar ve kapanır; çekirdek, hava ve ajan anahtarı oradan okur. Anahtar repoda ya da imajda yoktur. Kendi anahtarınızı vermek ya da yapay zeka anahtarı eklemek için `.env.example` dosyasını `.env` olarak kopyalayıp doldurun (`.env` repoya girmez). Çekirdek her açılışta JSON verisini veritabanına baştan aktarır.
+
+```bash
+docker compose logs -f ajan     # ajanın adım logu (her satır bir JSON)
+docker compose stop hava        # hava kaynağı kesintisi (3.5 denemesi); geri açmak için: docker compose start hava
+docker compose down -v          # kapat ve anahtar hacmini sil
+```
+
+İmajlar root olmadan çalışır. Ajan imajında yalnızca `ajan/` klasörü vardır: çekirdeğin kodu ve verisi o imajda yoktur. CI'daki `docker compose` işi her push'ta servisleri kurar, `/health` uç noktalarını, anahtarsız isteğin 401 aldığını, ajanın çekirdeği anahtarla çağırabildiğini ve hava servisi durunca ajanın çökmediğini dener.
+
+### Servisler arası kimlik doğrulama (3.1)
+
+Ajan çekirdeğin iç API'sini çağırırken anahtarı `X-Servis-Anahtari` başlığında gönderir. Anahtar repoda yoktur; iki servis de onu `SERVIS_ANAHTARI` (ya da dosyadan okumak için `SERVIS_ANAHTARI_DOSYASI`) ortam değişkeninden okur. Başlık yoksa ya da yanlışsa çekirdek 401 döner; çekirdekte anahtar tanımlı değilse iç API kapalıdır (503). Tarayıcı arayüzünün kullandığı `/api/*` anahtar istemez.
+
+| Metot | Adres | Açıklama |
+|---|---|---|
+| GET | `/ic/yerlesimler` | Yerleşimler (ajan sorudaki yer adını buradan çözer) |
+| GET | `/ic/hava?saat=10` | O saatin hava kayıtları |
+| POST | `/ic/risk` | Gövde `{"saat": "10", "hava": [...]?, "yollar": ["Y17"]?}`: yolların skoru, etkenleri, durumu |
+| POST | `/ic/rota` | Gövde `{"kaynak": "K06", "arac": "4x4", "saat": "10", "hava": [...]?}`: `/api/rota` ile aynı cevap |
+
+Gövdede `hava` (her ilçe için `kar_cm`, `ruzgar_kmh`, `sicaklik_c`) verilirse risk ve rota o kayıtlarla hesaplanır; hava kaynağına ulaşılamadığında ajan son bilinen havayı böyle kullanır (3.5). Verilmezse `data/hava.json` kullanılır.
+
+### Yerelde iki servisi çalıştırma
+
+```bash
+export SERVIS_ANAHTARI=$(python -c "import secrets; print(secrets.token_hex(32))")
+python -m app.seed
+uvicorn app.main:app --port 8000                                  # 1. terminal
+CEKIRDEK_URL=http://localhost:8000 uvicorn ajan.main:app --port 8001   # 2. terminal (aynı SERVIS_ANAHTARI ile)
+curl -X POST localhost:8001/api/sor -H "Content-Type: application/json" \
+  -d '{"soru": "Saat 10:00\u0027da Taşlıyamaç\u0027tan ambulans çıkarsa hangi hastaneye gider, hangi yoldan?"}'
+```
+
+Swagger: çekirdek http://localhost:8000/docs (iç API için sağ üstteki **Authorize** ile anahtar girilir), ajan http://localhost:8001/docs.
+
+### Ajan servisi
+
+| Metot | Adres | Açıklama |
+|---|---|---|
+| POST | `/api/sor` | `{"soru": "..."}` → `soru`, `cevap`, `rota`, `gerekce`, `hava_verisi`. Cevap başlığında `X-Istek-Id`. |
+| GET | `/api/gunluk/{istek_id}` | O isteğin adım adım logu |
+| GET | `/health` | Ajan ayakta mı, çekirdeğe ulaşıyor mu (çekirdek kapalıyken de 200) |
+
+Ajan hiçbir hatada çökmez; hatalar `{"hata": "...", "istek_id": "..."}` döner: anlaşılmayan soru 400, çekirdeğe ulaşılamazsa 503, anahtar reddedilirse 502.
+
+Ajanın kodu: `ajan/cekirdek.py` çekirdek istemcisi (anahtarı ekler, her çağrıyı loglar), `ajan/akis.py` soruyu çözümleyen akış (3.2), `ajan/gerekce.py` gerekçe metni (3.3), `ajan/hava_yedegi.py` son bilinen hava (3.5), `ajan/gunluk.py` adım logu (3.4).
+
+### Adım logu (3.4)
+
+Ajanın her adımı stdout'a tek satır JSON olarak yazılır ve `GET /api/gunluk/{istek_id}` ile de okunur: soru alındı, her araç çağrısı (araç, HTTP kodu, süre), cevap ya da hata. Anahtar loga yazılmaz.
+
+```json
+{"zaman": "2027-01-15T07:00:00.120+00:00", "servis": "ajan", "istek_id": "3f2a9c1b", "adim": "arac_cagrisi", "sure_ms": 12.4, "arac": "rota", "metot": "POST", "url": "http://cekirdek:8000/ic/rota", "durum_kodu": 200, "cagri_ms": 8.1}
+```
