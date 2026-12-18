@@ -83,6 +83,21 @@ def test_kapali_yol_risk_etkenleriyle_aciklanir_sifir_puanlar_yazilmaz():
     assert "rakım" not in yol_gerekcesi(r) and "buzlanma" not in yol_gerekcesi(r)
 
 
+def test_s4_gece_ve_camur_etkenleri_turkce_ve_olcumuyle():
+    """S4 (Valilik kararı) çekirdeğe iki etken ekler; gerekçe onları da çekirdeğin değeriyle yazar."""
+    r = yol("Y30", "kapali", 6, {"yol_tipi": 2, "kar": 1, "rakim": 1, "gece": 1, "camur": 1}, tip="toprak",
+            rakim=1850, hava={"kar_cm": 26, "ruzgar_kmh": 20, "sicaklik_c": 2})
+    r["saat"] = "03:00"
+    assert yol_gerekcesi(r) == ("Y30 kapalı (skor 6: yol tipi toprak +2, kar 26 cm +1, rakım 1850 m +1, "
+                                "gece 03:00 +1, çamur 2 °C +1)")
+    rota = {"kaynak": "K15", "kaynak_ad": "Bozdağ", "arac": "4x4", "saat": "03:00", "sonuc": "ULAŞILAMAZ",
+            "hedef": None, "hedef_ad": None, "maliyet": None, "yollar": [], "adimlar": []}
+    r.update(baslangic="K15", bitis="K16")
+    assert gerekce_dogrula(gerekce_yaz(rota, [r]), rota, [r]) == []
+    assert "Y30 etken puanı uyuşmuyor" in " ".join(gerekce_dogrula(
+        ["Bozdağ için ulaşılabilir hastane yok.", "Y30 kapalı (çamur +2)."], rota, [r]))
+
+
 # ---------- 4: skor ve durum çekirdekle aynı (gerçek veri) ----------
 
 def test_skor_ve_durum_her_yolda_cekirdekle_ayni(cekirdek):

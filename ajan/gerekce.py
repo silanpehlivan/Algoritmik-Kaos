@@ -22,7 +22,7 @@ DURUM = {"acik": "açık", "riskli": "riskli", "kapali": "kapalı"}
 ARAC = {"standart": "standart araç", "4x4": "4x4 / ambulans"}
 # Çekirdeğin rota kuralı (İster 2.3): araç hangi durumdaki yoldan geçebilir.
 KULLANILABILIR = {"standart": {"acik"}, "4x4": {"acik", "riskli"}}
-ETKEN_SIRASI = ("yol_tipi", "kar", "ruzgar", "rakim", "buzlanma")
+ETKEN_SIRASI = ("yol_tipi", "kar", "ruzgar", "rakim", "buzlanma", "gece", "camur")  # gece, çamur: S4 Valilik
 
 Yazici = Callable[[dict, list, list], "str | list[str]"]
 
@@ -181,6 +181,8 @@ def _etken(ad: str, puan, r: dict) -> str:
         "ruzgar": ("rüzgâr", hava.get("ruzgar_kmh"), " km/sa"),
         "rakim": ("rakım", r.get("en_yuksek_rakim_m"), " m"),
         "buzlanma": ("buzlanma", hava.get("sicaklik_c"), " °C"),
+        "gece": ("gece", r.get("saat"), ""),                 # S4: gece saati, yüksek rakım
+        "camur": ("çamur", hava.get("sicaklik_c"), " °C"),   # S4: toprak yol, 0 °C üstü
     }.get(ad, (ad, None, ""))
     olcum = "" if deger is None else f" {deger if isinstance(deger, str) else _sayi(deger)}{birim}"
     return f"{adi}{olcum} +{_sayi(puan)}"
@@ -211,9 +213,9 @@ _BAGLAC = re.compile(r"(?:['’]\w+)?\s*(?:,|ve|ile|veya|ya da|→|-)?\s*")
 _DURUM_KELIMESI = re.compile(r"\b(açık|açıktır|riskli|risklidir|kapalı|kapalıdır|kapatıldı|kapatılmış)\b")
 _KELIME_DURUMU = {"açık": "acik", "açıktır": "acik", "riskli": "riskli", "risklidir": "riskli",
                   "kapalı": "kapali", "kapalıdır": "kapali", "kapatıldı": "kapali", "kapatılmış": "kapali"}
-_ETKEN_ADI = {"yol tipi": "yol_tipi", "kar": "kar", "rüzgâr": "ruzgar", "rüzgar": "ruzgar",
-              "rakım": "rakim", "rakim": "rakim", "buzlanma": "buzlanma"}
-_ETKEN_ADLARI = r"(yol tipi|kar|rüzgâr|rüzgar|rakım|rakim|buzlanma)"
+_ETKEN_ADI = {"yol tipi": "yol_tipi", "kar": "kar", "rüzgâr": "ruzgar", "rüzgar": "ruzgar", "rakım": "rakim",
+              "rakim": "rakim", "buzlanma": "buzlanma", "gece": "gece", "çamur": "camur", "camur": "camur"}
+_ETKEN_ADLARI = r"(yol tipi|kar|rüzgâr|rüzgar|rakım|rakim|buzlanma|gece|çamur|camur)"
 _HASTANE_TURU = {"devlet", "şehir", "bölge", "eğitim", "araştırma", "ve", "üniversite", "entegre", "ilçe", "toplum"}
 _GENEL_KELIME = {"En", "Bir", "Hiçbir", "Bu", "O", "Şu", "Yakın", "Uygun", "Hedef", "Ambulans", "Rota"}
 _ARAC_KELIMESI = {"standart": re.compile(r"\bstandart\b", re.IGNORECASE),
