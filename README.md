@@ -126,6 +126,34 @@ python -m app.kapatma        # yolları kapatır, her biri için geçmişe AKOM 
 - Komut iki kez çalışsa da geçmiş çoğalmaz; listede bilinmeyen yol varsa hiçbir yol değişmez.
 - Sonuç: K03 Çatakbaşı, K04 Yaylakonak, K05 Dereboyu, K08 Sarıçiçek hastaneye ulaşamıyor; toplam nüfus **915**.
 
+## S4: Valilik kararı
+
+Bitlis Valiliği'nin iki yeni kuralı risk motoruna eklendi (`app/risk.py`: `gece_puani`, `camur_puani`). Diğer kurallar aynen geçerli.
+
+| Kural | Koşul | Puan |
+|---|---|---|
+| Gece | 22:00–06:00 arası (22:00 dahil, 06:00 hariç), yolun en yüksek noktası 1800 m ve üzeri | +1 |
+| Çamur | Toprak yolda sıcaklık 0 °C'nin üzerinde | +1 |
+
+- Kurallar `?valilik=true` ile açılır: `GET /api/risk`, `GET /api/risk/{yol_id}` ve `GET /api/rota`.
+- Açıkken etken dökümünde `gece` ve `camur` puanları da yer alır. Risk cevabındaki `valilik_karari` alanı kuralların uygulanıp uygulanmadığını gösterir.
+- Varsayılan kapalıdır. Böylece Modül 2'nin organizatör örnekleri (`data/ornek_testler.json`) ve harita aynen kalır. Kurallar açıkken örneğin Y26 01:00'da 4 riskli yerine 5 kapalı, Y29 03:00'da 6 yerine 7 olur.
+
+```bash
+curl "localhost:8000/api/rota?kaynak=K15&arac=4x4&saat=05&valilik=true"   # ULAŞILAMAZ (Y29 gece kuralıyla kapalı)
+curl "localhost:8000/api/risk/Y22?saat=12&valilik=true"                   # skor 5, kapalı (çamur +1)
+```
+
+S4'ün 5 sorgusu (4x4, en yakın hastane; `tests/test_s4_valilik.py`):
+
+| Sorgu | Sonuç |
+|---|---|
+| Bozdağ (K15), 05:00 | ULAŞILAMAZ |
+| Bozdağ (K15), 06:00 | Güroymak, 19,5, Y29 → Y28 |
+| Kartalkaya (K10), 01:00 | Ahlat, 30, Y24 → Y23 |
+| Süphanaltı (K12), 23:00 | Adilcevaz, 25, Y26 → Y25 |
+| Y22, 12:00 | skor 5, kapalı |
+
 ## Modül 2: Risk motoru ve rota
 
 Senaryo günü 15 Ocak 2027. Hava verisi `data/hava.json` dosyasında: 7 ilçe × 24 saat için `kar_cm`, `ruzgar_kmh`, `sicaklik_c`.

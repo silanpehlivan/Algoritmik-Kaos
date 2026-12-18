@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -259,25 +259,29 @@ def hava_verisi(ilce: str | None = None, saat: str | None = None):
 
 # ---------- Modül 2: risk motoru ----------
 
+# S4 (Bitlis Valiliği kararı): ?valilik=true ile gece ve çamur kuralları eklenir (app/risk.py).
+# Varsayılan kapalı: Modül 2'nin organizatör örnekleri ve harita aynen kalır.
+VALILIK = Query(False, description="S4 Valilik kararı: gece (22:00–06:00, ≥1800 m) ve çamur (toprak, >0 °C) kuralları, +1'er puan")
+
 @app.get("/api/risk")
-def risk_listesi(saat: str, durum: Durum | None = None):
+def risk_listesi(saat: str, durum: Durum | None = None, valilik: bool = VALILIK):
     """İster 2.2: verilen saatte tüm yolların risk skoru, etken dökümü ve durumu.
 
     `durum` manuel durum kurallarından sonraki son durumdur; `?durum=` ile süzülebilir.
     """
     try:
-        sonuc = tum_yollarin_riski(conn, saat)
+        sonuc = tum_yollarin_riski(conn, saat, valilik=valilik)
     except GecersizSaat as e:
         raise HTTPException(400, str(e))
     return [r for r in sonuc if durum is None or r["durum"] == durum]
 
 
 @app.get("/api/risk/{yol_id}")
-def yol_risk_detayi(yol_id: str, saat: str):
+def yol_risk_detayi(yol_id: str, saat: str, valilik: bool = VALILIK):
     """İster 2.2: tek yolun verilen saatteki risk skoru ve durumu."""
     yol = yol_getir(yol_id)
     try:
-        return yol_riski(yol, saat_coz(saat))
+        return yol_riski(yol, saat_coz(saat), valilik=valilik)
     except GecersizSaat as e:
         raise HTTPException(400, str(e))
 
@@ -285,7 +289,8 @@ def yol_risk_detayi(yol_id: str, saat: str):
 # ---------- Modül 2: rota ----------
 
 @app.get("/api/rota")
-def en_yakin_hastaneye_rota(kaynak: str, saat: str, arac: Literal["standart", "4x4"] = "standart"):
+def en_yakin_hastaneye_rota(kaynak: str, saat: str, arac: Literal["standart", "4x4"] = "standart",
+                            valilik: bool = VALILIK):
     """İster 2.3: kaynak yerleşim + araç tipi + saat -> en yakın hastane, maliyet, yol listesi.
 
     Standart araç yalnızca açık, 4x4 açık ve riskli yolları kullanır; riskli yolda uzunluk ×1,5.
@@ -294,7 +299,7 @@ def en_yakin_hastaneye_rota(kaynak: str, saat: str, arac: Literal["standart", "4
     """
     yerlesim_getir(kaynak)
     try:
-        return rota_bul(conn, kaynak, arac, saat)
+        return rota_bul(conn, kaynak, arac, saat, valilik)
     except GecersizSaat as e:
         raise HTTPException(400, str(e))
 

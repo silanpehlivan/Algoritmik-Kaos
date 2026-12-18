@@ -90,12 +90,15 @@ def _sonuc(kaynak: str, hedef: str, maliyet: float, onceki: dict) -> dict:
     }
 
 
-def rota(conn, kaynak: str, arac: str, saat: str | int) -> dict:
-    """Veritabanındaki yerleşim ve yollarla, verilen saatteki durumlara göre en yakın hastane."""
+def rota(conn, kaynak: str, arac: str, saat: str | int, valilik: bool = False) -> dict:
+    """Veritabanındaki yerleşim ve yollarla, verilen saatteki durumlara göre en yakın hastane.
+
+    `valilik` açıksa yol durumları S4'ün gece ve çamur kurallarıyla hesaplanır (app/risk.py).
+    """
     s = saat_coz(saat)  # geçersizse GecersizSaat
     yerlesimler = [dict(r) for r in conn.execute("SELECT id, ad, hastane FROM yerlesimler")]
     yollar = [dict(r) for r in conn.execute("SELECT id, baslangic, bitis, uzunluk_km FROM yollar")]
-    sonuc = en_yakin_hastane(yerlesimler, yollar, yol_durumlari(conn, s), kaynak, arac)
+    sonuc = en_yakin_hastane(yerlesimler, yollar, yol_durumlari(conn, s, valilik=valilik), kaynak, arac)
     adlar = {y["id"]: y["ad"] for y in yerlesimler}
     return {
         "kaynak": kaynak,

@@ -13,6 +13,12 @@ Skor 0–2 açık, 3–4 riskli, 5 ve üzeri kapalı.
 Manuel durum (yollar.durum): elle kapalı yapılan yol hava ne olursa olsun kapalı;
 elle riskli işaretlenen yol skoru ne olursa olsun en az riskli.
 
+S4 (Bitlis Valiliği kararı): `valilik=True` verilince iki kural daha eklenir. Varsayılan
+kapalıdır; böylece Modül 2'nin organizatör örnekleri (data/ornek_testler.json) değişmez.
+
+    Gece       22:00–06:00 arası (22:00 dahil, 06:00 hariç), en yüksek nokta 1800 m ve üzeri  +1
+    Çamur      toprak yolda sıcaklık 0 °C'nin üzerinde                                         +1
+
 Hava normalde data/hava.json'dan okunur. İster 3.5 için hava kayıtları dışarıdan da
 verilebilir (ajanın elindeki son bilinen hava): `hava_kayitlari` = {ilçe: kayıt}.
 Puanlar ve durumlar yine burada, aynı kurallarla hesaplanır.
@@ -44,15 +50,31 @@ def buzlanma_puani(sicaklik_c: float) -> int:
     return 1 if sicaklik_c <= -10 else 0
 
 
-def etkenler(yol: dict, kayit: dict) -> dict[str, int]:
-    """Skorun etken etken dökümü."""
-    return {
+def gece_puani(en_yuksek_rakim_m: float, saat: int) -> int:
+    """S4: 22:00–06:00 arası (22 dahil, 6 hariç) yüksek (1800 m ve üzeri) yollara +1."""
+    return 1 if (saat >= 22 or saat < 6) and en_yuksek_rakim_m >= 1800 else 0
+
+
+def camur_puani(tip: str, sicaklik_c: float) -> int:
+    """S4: toprak yolda sıcaklık 0 °C'nin üzerindeyse +1."""
+    return 1 if tip == "toprak" and sicaklik_c > 0 else 0
+
+
+def etkenler(yol: dict, kayit: dict, saat: int | None = None, valilik: bool = False) -> dict[str, int]:
+    """Skorun etken etken dökümü. `valilik` açıksa S4'ün gece ve çamur kuralları da eklenir."""
+    dokum = {
         "yol_tipi": TIP_PUANI[yol["tip"]],
         "kar": kar_puani(kayit["kar_cm"]),
         "ruzgar": ruzgar_puani(kayit["ruzgar_kmh"]),
         "rakim": rakim_puani(yol["en_yuksek_rakim_m"]),
         "buzlanma": buzlanma_puani(kayit["sicaklik_c"]),
     }
+    if valilik:
+        if saat is None:
+            raise ValueError("Valilik kuralları için saat gerekli")
+        dokum["gece"] = gece_puani(yol["en_yuksek_rakim_m"], saat)
+        dokum["camur"] = camur_puani(yol["tip"], kayit["sicaklik_c"])
+    return dokum
 
 
 def risk_skoru(yol: dict, kayit: dict) -> int:
@@ -72,14 +94,14 @@ def son_durum(hesaplanan: str, manuel: str) -> str:
     return hesaplanan
 
 
-def yol_riski(yol: dict, saat: int, kayit: dict | None = None) -> dict:
+def yol_riski(yol: dict, saat: int, kayit: dict | None = None, valilik: bool = False) -> dict:
     """Bir yolun verilen saatteki skoru ve durumu. `yol` yollar tablosundan bir satır.
 
     `kayit` verilirse (kar_cm, ruzgar_kmh, sicaklik_c) hava.json yerine o kullanılır.
     """
     if kayit is None:
         kayit = hava(yol["hava_bolgesi"], saat)
-    dokum = etkenler(yol, kayit)
+    dokum = etkenler(yol, kayit, saat, valilik)
     skor = sum(dokum.values())
     hesaplanan = skordan_durum(skor)
     return {
@@ -91,10 +113,12 @@ def yol_riski(yol: dict, saat: int, kayit: dict | None = None) -> dict:
         "hesaplanan_durum": hesaplanan,
         "manuel_durum": yol["durum"],
         "durum": son_durum(hesaplanan, yol["durum"]),
+        "valilik_karari": valilik,
     }
 
 
-def tum_yollarin_riski(conn, saat: str | int, hava_kayitlari: dict[str, dict] | None = None) -> list[dict]:
+def tum_yollarin_riski(conn, saat: str | int, hava_kayitlari: dict[str, dict] | None = None,
+                       valilik: bool = False) -> list[dict]:
     """Veritabanındaki tüm yollar için `yol_riski`. Saat '07', '7', '07:00' ya da 7 olabilir.
 
     `hava_kayitlari` ({ilçe: kayıt}) verilirse hava.json yerine o kullanılır; her yolun
@@ -103,13 +127,14 @@ def tum_yollarin_riski(conn, saat: str | int, hava_kayitlari: dict[str, dict] | 
     s = saat_coz(saat)
     yollar = [dict(y) for y in conn.execute("SELECT * FROM yollar ORDER BY id")]
     if hava_kayitlari is None:
-        return [yol_riski(y, s) for y in yollar]
+        return [yol_riski(y, s, valilik=valilik) for y in yollar]
     eksik = sorted({y["hava_bolgesi"] for y in yollar} - set(hava_kayitlari))
     if eksik:
         raise EksikHava(f"Hava kaydı eksik ilçe: {', '.join(eksik)}")
-    return [yol_riski(y, s, hava_kayitlari[y["hava_bolgesi"]]) for y in yollar]
+    return [yol_riski(y, s, hava_kayitlari[y["hava_bolgesi"]], valilik) for y in yollar]
 
 
-def yol_durumlari(conn, saat: str | int, hava_kayitlari: dict[str, dict] | None = None) -> dict[str, str]:
+def yol_durumlari(conn, saat: str | int, hava_kayitlari: dict[str, dict] | None = None,
+                  valilik: bool = False) -> dict[str, str]:
     """Rota (2.3) için: {yol_id: o saatteki son durum}."""
-    return {r["id"]: r["durum"] for r in tum_yollarin_riski(conn, saat, hava_kayitlari)}
+    return {r["id"]: r["durum"] for r in tum_yollarin_riski(conn, saat, hava_kayitlari, valilik)}
