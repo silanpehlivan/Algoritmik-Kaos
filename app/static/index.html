@@ -23,7 +23,10 @@
       </div>
     </div>
     <div id="ozet">Yükleniyor…</div>
+    <p id="sesli-mod-durum" hidden></p>
     <div class="ust-islem">
+      <button type="button" id="sesli-mod" aria-pressed="false" aria-describedby="sesli-mod-ipucu">Sesli mod<span aria-hidden="true"></span></button>
+      <span id="sesli-mod-ipucu" class="gizli-metin">Görme engelli kullanıcılar için. Açıkken bilgiler kendiliğinden sesli okunur ve sesli komut verilebilir. Kısayol: Alt, Shift ve S.</span>
       <a href="/docs">API belgesi</a>
       <button type="button" id="erisim-dugme" aria-expanded="false" aria-controls="erisim-menu">Erişilebilirlik</button>
     </div>
@@ -32,7 +35,7 @@
   <section id="erisim-menu" aria-labelledby="erisim-baslik" hidden>
     <h2 id="erisim-baslik">Erişilebilirlik</h2>
     <label class="secenek"><input type="checkbox" id="tercih-ses" aria-describedby="ses-aciklama"> Sesli bilgilendirmeyi etkinleştir</label>
-    <p class="aciklama" id="ses-aciklama">Okuma kendiliğinden başlamaz. “Bilgileri Sesli Oku” düğmesine basmanız gerekir.</p>
+    <p class="aciklama" id="ses-aciklama">Okuma kendiliğinden başlamaz; her bölümdeki “Bilgileri Sesli Oku” düğmesiyle başlar. Ekrana bakmadan kullanım için üst çubuktaki “Sesli mod”u açın (Alt+Shift+S): bilgiler kendiliğinden okunur ve sesli komut verilebilir.</p>
     <label class="secenek"><input type="checkbox" id="tercih-kontrast"> Yüksek kontrast modu</label>
     <label class="secenek"><input type="checkbox" id="tercih-metin"> Metinsel harita görünümü</label>
     <div class="yazi-boyutu" role="group" aria-label="Yazı boyutu">
@@ -48,6 +51,7 @@
         <li><kbd>Enter</kbd> veya <kbd>Boşluk</kbd>: düğmeyi ya da harita işaretini seç</li>
         <li><kbd>Esc</kbd>: açık menüyü veya detay panelini kapat</li>
         <li>Harita odaktayken ok tuşları kaydırır, <kbd>+</kbd> ve <kbd>−</kbd> yakınlaştırır</li>
+        <li><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>: sesli modu aç / kapat. Açıkken “yardım” deyince sesli komutlar okunur.</li>
         <li>Haritasız kullanım için “Erişilebilir Harita” görünümünü açın</li>
       </ul>
     </details>
@@ -188,5 +192,6 @@
   <script src="/static/rota.js"></script>
   <script src="/static/metin-harita.js"></script>
   <script src="/static/uygulama.js"></script>
+  <script src="/static/sesli-mod.js"></script>
 </body>
 </html>
