@@ -3,6 +3,11 @@
 Kullanım:
     python -m app.seed                 # data/ varsa onu, yoksa data/ornek/ kullanır
     python -m app.seed --veri data/    # klasörü elle seç
+    python -m app.seed --bos-ise       # veritabanı boşsa aktar, doluysa dokunma (docker açılışı)
+
+Varsayılan davranış veritabanını JSON'dan baştan kurar: elle yapılan durum değişiklikleri ve
+geçmiş silinir. Docker her açılışta `--bos-ise` ile çalıştırır; veritabanı kalıcı hacimde
+durduğundan yeniden başlatmada operatörün değişiklikleri ve geçmiş korunur.
 """
 import argparse
 import json
@@ -61,14 +66,28 @@ def aktar(conn: "sqlite3.Connection | IpligeOzelBaglanti", klasor: Path,
     return n_y, n_r
 
 
+def bos_mu(conn: "sqlite3.Connection | IpligeOzelBaglanti") -> bool:
+    """Veritabanında hiç yerleşim yoksa True (şema yoksa önce kurulur)."""
+    init_schema(conn)
+    return conn.execute("SELECT COUNT(*) FROM yerlesimler").fetchone()[0] == 0
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description="Kış Kalkanı veri içe aktarma")
     p.add_argument("--veri", type=Path, default=None, help="yerlesimler.json ve yollar.json klasörü")
     p.add_argument("--db", type=Path, default=DB_PATH)
+    p.add_argument("--bos-ise", action="store_true",
+                   help="yalnızca veritabanı boşsa aktar; doluysa durum değişikliklerine ve geçmişe dokunma")
     a = p.parse_args()
     klasor = a.veri or veri_klasoru()
+    conn = connect(a.db)
+    if a.bos_ise and not bos_mu(conn):
+        n_y = conn.execute("SELECT COUNT(*) FROM yerlesimler").fetchone()[0]
+        n_g = conn.execute("SELECT COUNT(*) FROM yol_durum_gecmisi").fetchone()[0]
+        print(f"{a.db}: veritabanı dolu ({n_y} yerleşim, {n_g} geçmiş kaydı), içe aktarma atlandı.")
+        return
     rapor: list[dict] = []
-    n_y, n_r = aktar(connect(a.db), klasor, rapor)
+    n_y, n_r = aktar(conn, klasor, rapor)
     print(f"{klasor} -> {a.db}: {n_y} yerleşim, {n_r} yol aktarıldı.")
     hatali = sorted({r["id"] for r in rapor if r["seviye"] in ("hata", "uyari")})
     print(f"Doğrulama: {len(hatali)} kayıtta sorun" + (f" ({', '.join(hatali)})" if hatali else ""))

@@ -46,6 +46,16 @@ jobs:
             -H 'Content-Type: application/json' -d '{"kaynak":"K06","arac":"4x4","saat":"10"}')
           test "$kod" = 401
           test "$(curl -s -o /dev/null -w '%{http_code}' 'localhost:8002/hava?saat=10')" = 401
+      - name: Durum değişikliği ve geçmiş yeniden başlatmada korunur
+        run: |
+          curl -fsS -X PATCH localhost:8000/api/yollar/Y01/durum -H 'Content-Type: application/json' \
+            -d '{"yeni_durum":"riskli","degistiren":"CI","gerekce":"kalıcılık denemesi"}' > /dev/null
+          docker compose restart cekirdek
+          for i in $(seq 1 30); do curl -fsS localhost:8000/health > /dev/null && break; sleep 2; done
+          curl -fsS localhost:8000/api/yollar/Y01 | grep -q '"durum":"riskli"'
+          curl -fsS localhost:8000/api/yollar/Y01/gecmis | grep -q 'kalıcılık denemesi'
+          curl -fsS -X PATCH localhost:8000/api/yollar/Y01/durum -H 'Content-Type: application/json' \
+            -d '{"yeni_durum":"acik","degistiren":"CI","gerekce":"geri al"}' > /dev/null
       - name: Ajan çekirdeği anahtarla araç olarak çağırıyor
         run: |
           docker compose exec -T -e PYTHONPATH=/srv ajan python - <<'PY'

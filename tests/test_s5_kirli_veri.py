@@ -13,7 +13,7 @@ from app.seed import aktar, veri_klasoru
 S5 = Path(__file__).parent / "veri" / "s5"
 
 BEKLENEN_SORUNLU = {"K06", "K07", "K09", "K12", "K14",
-                    "Y03", "Y05", "Y10", "Y11", "Y18", "Y21", "Y24", "Y29"}
+                    "Y03", "Y05", "Y10", "Y11", "Y14", "Y18", "Y21", "Y24", "Y29"}
 
 
 @pytest.fixture
@@ -47,6 +47,7 @@ def test_s5_cokmez_ve_13_sorunu_raporlar(conn):
     ("Y05", "en yüksek rakım 1350"),
     ("Y10", "başlangıç ve bitiş aynı"),
     ("Y11", "en yüksek rakım 1950"),
+    ("Y14", "kuş uçuşu 17.2 km"),
     ("Y18", "Geçersiz tip: 'asflat'"),
     ("Y21", "uzunluk_km"),
     ("Y24", "K19 diye bir yerleşim yok"),
@@ -59,10 +60,11 @@ def test_s5_sorun_aciklamalari(conn, kayit, parca):
 
 
 def test_gercek_veri_aynen_aktarilir(conn):
-    """Temiz veride her kayıt aktarılır; tek uyarı orijinal veride zaten olan Y11 rakım tutarsızlığı."""
+    """Temiz veride her kayıt aktarılır; uyarılar yalnızca README'deki "Veri notları"ndaki iki tutarsızlık:
+    Y11 (en yüksek nokta Yaylakonak'tan alçak) ve Y14 (yol kuş uçuşundan kısa)."""
     rapor = []
     assert aktar(conn, veri_klasoru(), rapor) == (23, 30)
-    assert [(r["id"], r["seviye"]) for r in rapor] == [("Y11", "uyari")]
+    assert [(r["id"], r["seviye"]) for r in rapor] == [("Y11", "uyari"), ("Y14", "uyari")]
 
 
 def test_bozuk_yapida_da_cokmez():

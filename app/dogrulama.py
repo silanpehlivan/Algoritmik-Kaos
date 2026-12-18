@@ -6,15 +6,27 @@ raporlar, böylece içe aktarma çökmez. Sağlam kayıtlar aktarılır.
 
 Rapordaki her satır: {"id", "seviye", "sorun"}
     hata    kayıt aktarılmadı
-    uyari   kayıt aktarıldı ama şüpheli (ör. yolun en yüksek noktası uçlarından alçak)
+    uyari   kayıt aktarıldı ama şüpheli (yolun en yüksek noktası uçlarından alçak ya da yol
+            iki ucu arasındaki kuş uçuşu mesafeden kısa)
     atlandi kaydın kendisi sağlam ama bağlı olduğu yerleşim reddedildiği için aktarılmadı
 """
+
+import math
 
 TURLER = {"merkezler": "merkez", "koyler": "koy"}
 YERLESIM_ALANLARI = ("id", "ad", "ilce", "rakim_m", "lat", "lon")
 YOL_ALANLARI = ("id", "baslangic", "bitis", "uzunluk_km", "tip", "en_yuksek_rakim_m", "hava_bolgesi", "durum")
 TIPLER = {"asfalt", "stabilize", "toprak"}
 DURUMLAR = {"acik", "riskli", "kapali"}
+
+
+def kus_ucusu_km(a: dict, b: dict) -> float:
+    """İki yerleşim arası büyük daire (haversine) mesafesi, km."""
+    r = 6371.0
+    f1, f2 = math.radians(a["lat"]), math.radians(b["lat"])
+    df, dl = f2 - f1, math.radians(b["lon"] - a["lon"])
+    h = math.sin(df / 2) ** 2 + math.cos(f1) * math.cos(f2) * math.sin(dl / 2) ** 2
+    return 2 * r * math.asin(math.sqrt(h))
 
 
 def _sayi_mi(deger) -> bool:
@@ -98,6 +110,7 @@ def dogrula(yerlesim_verisi: dict, yollar: list[dict]) -> tuple[list[tuple[str, 
 
     gecerli_idler = {str(y["id"]) for _, y in gecerli_yerlesimler}
     rakim = {str(y["id"]): y["rakim_m"] for _, y in gecerli_yerlesimler}
+    konum = {str(y["id"]): y for _, y in gecerli_yerlesimler}
     ilceler = {y["ilce"] for _, y in gecerli_yerlesimler}
 
     gecerli_yollar: list[dict] = []
@@ -127,6 +140,10 @@ def dogrula(yerlesim_verisi: dict, yollar: list[dict]) -> tuple[list[tuple[str, 
         if r["en_yuksek_rakim_m"] < en_yuksek_uc:
             ekle(rid, "uyari", f"Mantıksal tutarsızlık: en yüksek rakım {r['en_yuksek_rakim_m']} m, "
                                f"uçtaki yerleşimin rakımından ({en_yuksek_uc} m) düşük")
+        kus = kus_ucusu_km(konum[str(r["baslangic"])], konum[str(r["bitis"])])
+        if r["uzunluk_km"] < kus:
+            ekle(rid, "uyari", f"Mantıksal tutarsızlık: yol {r['uzunluk_km']} km, iki uç arası kuş uçuşu "
+                               f"{kus:.1f} km (yol kuş uçuşundan kısa olamaz)")
         gecerli_yollar.append(r)
 
     return gecerli_yerlesimler, gecerli_yollar, rapor
