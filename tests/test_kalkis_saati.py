@@ -78,12 +78,11 @@ def test_hatalar(istemci, q, kod):
 
 
 def test_uc_boyutlu_harita_sayfasi(istemci):
-    """3D sayfa sunulur, veriyi aynı /api uç noktalarından alır; ana sayfadan bağlantı vardır."""
+    """3D sayfa sunulur ve veriyi aynı /api uç noktalarından alır (ana sayfa onu çerçeve içinde gösterir)."""
     r = istemci.get("/3d")
     assert r.status_code == 200 and "maplibre-gl" in r.text
     for uc in ("/api/risk?saat=", "/api/yerlesimler", "/api/yollar"):
         assert uc in r.text
-    assert 'href="/3d"' in istemci.get("/").text
 
 
 def test_ana_sayfada_3d_varsayilan_gorunum(istemci):
