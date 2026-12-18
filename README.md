@@ -408,6 +408,20 @@ python -m app.seed --veri tests/veri/s5 --db /tmp/s5.db
 
 Yarışma verisinde (`data/`) her kayıt aktarılır; yalnızca "Veri notları"ndaki Y11 ve Y14 uyarı olarak raporlanır. Testler: `tests/test_s5_kirli_veri.py`.
 
+## Arayüz: tema ve görünüm
+
+- **Tema:** Üst paneldeki "Tema" grubunda Açık, Koyu ve Sistem (işletim sisteminin tercihi) seçenekleri var. Seçim tarayıcıda saklanır (`localStorage`, `kis-kalkani-tema`).
+  - Tema yalnızca renkleri değiştirir: seçili saat, hesaplanan rota ve haritanın konumu korunur.
+  - Yüksek kontrast modu açıkken onun renkleri geçerlidir.
+  - Koyu temada yol renkleri daha açık tonlarla çizilir; çizgi desenleri aynı kalır (açık düz, riskli kesikli, kapalı noktalı).
+- **Özet kartları:** Hiçbir değer sabit yazılmaz; saat değişince kartlar güncellenir.
+  - Toplam yerleşim ve hastane: `GET /api/yerlesimler`.
+  - Seçili saatteki yol sayıları (açık, riskli, kapalı): `GET /api/risk?saat=`.
+  - S1 kartı, hastaneye ulaşamayan köy ve nüfus: `GET /api/analiz/hastaneye-ulasamayan-koyler`. Bu rapor saatten bağımsızdır ve kartta bu yazılıdır.
+- **Tam ekran harita:** "Tam ekran" düğmesi haritayı, saat seçiciyi, göstergeyi ve detay panelini ekranı kaplayacak biçimde açar; Esc ile çıkılır.
+- **Hesaplanan rota:** Haritada daha belirgin bir bantla gösterilir.
+- **Testler:** `tests/arayuz/test_tema.py`.
+
 ## İster tablosu
 
 Her isterin kodda nerede olduğu. Üç modül tek projedir; modüller ayrı klasörlere bölünmedi. Ayrı klasör yalnızca Modül 3'teki iki servis için var: çekirdek servis `app/`, ajan servisi `ajan/`. Uç noktalar çekirdekte (port 8000) çalışır; `/api/sor` ve `/api/gunluk` ajandadır (port 8001). Durum sütunu bu tablonun yazıldığı andaki `dev` dalına göredir.
