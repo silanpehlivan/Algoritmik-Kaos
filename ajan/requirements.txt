@@ -2,3 +2,6 @@
 fastapi>=0.110
 uvicorn[standard]>=0.29
 httpx>=0.27
+
+# İsteğe bağlı (İster 3.2): ANTHROPIC_API_KEY tanımlıysa soru Claude ile çözümlenir; yoksa kurallar.
+anthropic>=2.22
