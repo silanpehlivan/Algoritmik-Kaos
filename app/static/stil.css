@@ -107,7 +107,7 @@ fieldset .soluk { font-size: .875rem; }
 .rota-islem { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .9rem; }
 #s1-bolum { margin-top: 1.4rem; padding-top: 1rem; border-top: 1px solid var(--buz-koyu); }
 #s1 p { margin: .5rem 0; }
-.rota-bant { stroke: var(--rota); stroke-opacity: .45; }
+.rota-bant { stroke: var(--rota); stroke-opacity: .6; } /* hesaplanan rota yolların altında belirgin bir bant */
 .leaflet-rota-pane, .leaflet-rota-isaret-pane { transition: opacity .2s; }
 .soluk-rota { opacity: .3; }
 .rota-sira span { position: absolute; transform: translate(-50%, -50%); min-width: 1.4rem; border: 2px solid #fff; border-radius: 1rem; background: var(--rota); color: #fff; font-size: .8rem; font-weight: 700; line-height: 1.3rem; text-align: center; }
@@ -219,3 +219,51 @@ dt { color: var(--soluk); } dd { margin: 0; overflow-wrap: anywhere; }
 /* Alttaki panel açıkken klavye odağı panelin arkasında kalmasın. */
 html.dar:has(#detay:not([hidden])) { scroll-padding-bottom: 62dvh; }
 .dar body:has(#detay:not([hidden])) { padding-bottom: 60dvh; }
+
+/* ---------- tema seçici, özet kartları, tam ekran ---------- */
+.tema-secici { display: inline-flex; border: 1px solid #ffffffa0; border-radius: 6px; }
+.tema-secici button { min-height: 2.5rem; padding: .35rem .6rem; border: 0; background: none; color: #fff; }
+.tema-secici button:first-child { border-radius: 5px 0 0 5px; }
+.tema-secici button:last-child { border-radius: 0 5px 5px 0; }
+.tema-secici button + button { border-left: 1px solid #ffffff66; }
+.tema-secici button:hover { background: #ffffff1f; }
+.tema-secici button[aria-pressed=true] { background: #fff; color: #10294a; } /* kalın yazı genişliği değiştirirdi */
+.tema-secici :focus-visible { outline: 3px solid #fff; outline-offset: -5px; }
+.tema-secici [aria-pressed=true]:focus-visible { outline-color: #0b57d0; }
+.kontrast .tema-secici button[aria-pressed=true] { background: var(--mavi); color: #000; }
+#ozet ul { gap: .35rem; }
+#ozet li { padding: .1rem .55rem; border: 1px solid #ffffff38; border-radius: 6px; background: #ffffff14; }
+#ozet strong { font-size: 1.1rem; }
+#ozet li:empty { display: none; }
+#ozet li.ozet-saat { border-style: dashed; background: none; }
+#ozet .ozet-s1 { border-color: #ffffff70; }
+#ozet .ozet-s1 small { display: inline; color: #c3d9ec; font-size: .8rem; }
+.kontrast #ozet li { border-color: #fff; background: none; }
+.kontrast #ozet .ozet-s1 small { color: #fff; }
+#tam-ekran { align-self: center; margin: .25rem .75rem; }
+main:fullscreen { background: var(--buz); grid-template-columns: minmax(0, 1fr) auto; }
+main:fullscreen > #listeler { display: none; }
+.dar main:fullscreen #harita-alani, .dar main:fullscreen #gorsel-harita { flex: 1; height: auto; }
+
+/* ---------- koyu tema (tema.js <html>'e data-tema yazar). Yüksek kontrast açıkken onun renkleri geçerlidir. ---------- */
+html[data-tema="acik"] { color-scheme: light; }
+html[data-tema="koyu"] { color-scheme: dark; }
+html[data-tema="koyu"]:not(.kontrast) {
+  --lacivert: #0a1626; --mavi: #7ab8f5; --buz: #0e1a2a; --buz-koyu: #26394f; --yuzey: #142336;
+  --yazi: #e4edf6; --soluk: #a9bdd1; --kenar: #5d7894; --hata: #ff9494; --odak: #8fd0ff;
+  --acik: #3ecf7d; --riskli: #ffad55; --kapali: #ff7676; --rota: #7ea6ff;
+}
+html[data-tema="koyu"]:not(.kontrast) header { box-shadow: 0 1px 0 var(--buz-koyu); } /* kenarlık yerleşimi kaydırırdı */
+/* Açık renkli zeminlerde koyu yazı: düğme, rota sırası ve rota uçları okunur kalır. */
+html[data-tema="koyu"]:not(.kontrast) .birincil,
+html[data-tema="koyu"]:not(.kontrast) .rota-adimlar > li::before,
+html[data-tema="koyu"]:not(.kontrast) :is(.rota-sira, .rota-uc) span { color: #0a1626; }
+html[data-tema="koyu"]:not(.kontrast) .uyari-kutusu { border-color: var(--riskli); background: #2e2412; color: var(--yazi); }
+html[data-tema="koyu"]:not(.kontrast) #harita { background: #1a2a3d; }
+html[data-tema="koyu"]:not(.kontrast) .leaflet-tile-pane { filter: saturate(.3) invert(1) hue-rotate(180deg) brightness(.85) contrast(.9); }
+html[data-tema="koyu"]:not(.kontrast) #harita .leaflet-control-attribution { background: #142336d0; color: var(--soluk); }
+html[data-tema="koyu"]:not(.kontrast) #harita .leaflet-control-attribution a { color: var(--mavi); }
+/* Yol renkleri koyu zeminde daha açık tonla; çizgi desenleri (düz, kesikli, noktalı) aynı kalır. */
+html[data-tema="koyu"]:not(.kontrast) #harita path[stroke="#1f8a4c"] { stroke: var(--acik); }
+html[data-tema="koyu"]:not(.kontrast) #harita path[stroke="#e07b00"] { stroke: var(--riskli); }
+html[data-tema="koyu"]:not(.kontrast) #harita path[stroke="#d02c2c"] { stroke: var(--kapali); }

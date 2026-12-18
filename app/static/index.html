@@ -7,6 +7,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="/static/stil.css">
+  <script src="/static/tema.js"></script>
 </head>
 <body>
   <a class="atla" href="#ana">Ana içeriğe geç</a>
@@ -24,6 +25,11 @@
     </div>
     <div id="ozet">Yükleniyor…</div>
     <div class="ust-islem">
+      <div class="tema-secici" role="group" aria-label="Tema">
+        <button type="button" data-tema-secim="acik" aria-pressed="false"><span aria-hidden="true">☀</span> Açık</button>
+        <button type="button" data-tema-secim="koyu" aria-pressed="false"><span aria-hidden="true">☾</span> Koyu</button>
+        <button type="button" data-tema-secim="sistem" aria-pressed="true"><span aria-hidden="true">◐</span> Sistem</button>
+      </div>
       <a href="/docs">API belgesi</a>
       <button type="button" id="erisim-dugme" aria-expanded="false" aria-controls="erisim-menu">Erişilebilirlik</button>
     </div>
@@ -125,6 +131,7 @@
           <select id="saat" autocomplete="off"></select>
           <button type="button" data-adim="1" aria-label="Sonraki saat">›</button>
         </div>
+        <button type="button" id="tam-ekran" class="ikincil" aria-pressed="false" hidden>Tam ekran</button>
         <div id="saat-uyari"></div>
       </div>
 

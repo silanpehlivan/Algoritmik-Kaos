@@ -22,6 +22,8 @@ const S1 = (() => {
     if (istek !== sonIstek) return;
     hatali = rapor instanceof Error;
     odagiKoru(kutu, () => kutu.replaceChildren(...(hatali ? [hataKutusu(rapor, () => yenile())] : icerik(rapor))));
+    s1Ozeti = hatali ? null : rapor; // üst paneldeki S1 kartı (uygulama.js)
+    $("#ozet-s1")?.replaceWith(s1Karti());
   }
 
   return { yenile };
