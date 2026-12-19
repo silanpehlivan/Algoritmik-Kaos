@@ -29,5 +29,5 @@ Bitlis'in köylerini ve yollarını tanıyan, havaya göre yolların riskini hes
 ---
 
 <div align="center">
-<sub>© 2026 Algoritmik Kaos ekibi · Şilan PEHLİVAN, <a href="https://github.com/F1ratbl">F1ratbl</a> ve <a href="https://github.com/Barisik-Merve">Barisik-Merve</a></sub>
+<sub>© 2026 Şilan PEHLİVAN, Merve BARIŞIK and Fırat BALİ · Algoritmik Kaos</sub>
 </div>
