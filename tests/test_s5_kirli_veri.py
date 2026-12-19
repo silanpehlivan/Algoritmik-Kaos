@@ -60,7 +60,7 @@ def test_s5_sorun_aciklamalari(conn, kayit, parca):
 
 
 def test_gercek_veri_aynen_aktarilir(conn):
-    """Temiz veride her kayıt aktarılır; uyarılar yalnızca README'deki "Veri notları"ndaki iki tutarsızlık:
+    """Temiz veride her kayıt aktarılır; uyarılar yalnızca PROJECT_GUIDE.md'deki "Veri notları"ndaki iki tutarsızlık:
     Y11 (en yüksek nokta Yaylakonak'tan alçak) ve Y14 (yol kuş uçuşundan kısa)."""
     rapor = []
     assert aktar(conn, veri_klasoru(), rapor) == (23, 30)
