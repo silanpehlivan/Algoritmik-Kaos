@@ -29,5 +29,5 @@ Bitlis'in köylerini ve yollarını tanıyan, havaya göre yolların riskini hes
 ---
 
 <div align="center">
-<sub>© 2026 Şilan PEHLİVAN, Merve BARIŞIK and Fırat BALİ · <a href="LICENSE">Apache 2.0 lisansı</a></sub>
+<sub>© 2026 Şilan PEHLİVAN, Merve BARIŞIK and Fırat BALİ · <a href="LICENSE">PolyForm Noncommercial 1.0.0</a>: ticari kullanım izne tabidir</sub>
 </div>
