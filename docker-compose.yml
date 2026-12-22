@@ -28,6 +28,8 @@ services:
     environment:
       <<: *anahtar
       OPERATOR_ANAHTARI: ${OPERATOR_ANAHTARI:-}   # tanımlıysa durum değiştirmek bu anahtarı ister
+      ISTEK_SINIRI: ${ISTEK_SINIRI:-}
+      YAZMA_SINIRI: ${YAZMA_SINIRI:-}
     volumes:
       - anahtar:/anahtar:ro
       - veritabani:/var/lib/kis-kalkani   # SQLite kalıcı: durum değişiklikleri ve geçmiş yeniden başlatmada kalır

@@ -181,8 +181,8 @@ const Detay = (() => {
       baskasiDegistirdi,
       el("p", { className: "soluk", textContent: manuelDurumYazisi(y) }),
       el("label", {}, "Yeni manuel durum", el("select", { name: "yeni_durum", required: true }, ...durumSecenekleri(y.manuel_durum))),
-      el("label", {}, "Değiştiren", el("input", { name: "degistiren", required: true, placeholder: "Ad soyad" })),
-      el("label", {}, "Gerekçe", el("input", { name: "gerekce", required: true, placeholder: "Örn. tipi, görüş yok" })),
+      el("label", {}, "Değiştiren", el("input", { name: "degistiren", required: true, maxLength: 100, placeholder: "Ad soyad" })),
+      el("label", {}, "Gerekçe", el("input", { name: "gerekce", required: true, maxLength: 500, placeholder: "Örn. tipi, görüş yok" })),
       hata, dugme);
     form.dataset.koru = "evet"; // arka plan yenilemesi yazılanlara dokunmasın
     form.onsubmit = async (olay) => {

@@ -119,7 +119,9 @@ Geçerli değerler: `durum` = `acik` / `riskli` / `kapali`, `tip` = `asfalt` / `
 
 `PATCH` başarılı yanıtı: `{"yol": {...güncel yol}, "degisiklik": {...geçmiş kaydı}}`. Yol zaten istenen durumdaysa 400 döner, geçmişe kayıt yazılmaz.
 
-**Operatör anahtarı.** `OPERATOR_ANAHTARI` ortam değişkeni tanımlıysa sahadaki kararı değiştiren iki uç nokta, `PATCH /api/yollar/{id}/durum` ve `POST /api/kapatmalar`, `X-Operator-Anahtari` başlığını ister; yoksa ya da yanlışsa 401 döner ve hiçbir şey yazılmaz. Okuma uç noktaları açık kalır. Arayüz anahtarı ilk yazma işleminde bir kez sorar ve yalnızca o sekmede tutar. Tanımlı değilse (yerel geliştirme, demo) yazma da açıktır. Karşılaştırma sabit sürelidir (`hmac.compare_digest`).
+**Operatör anahtarı.** `OPERATOR_ANAHTARI` ortam değişkeni tanımlıysa sahadaki kararı değiştiren iki uç nokta, `PATCH /api/yollar/{id}/durum` ve `POST /api/kapatmalar`, `X-Operator-Anahtari` başlığını ister; yoksa ya da yanlışsa 401 döner ve hiçbir şey yazılmaz. Okuma uç noktaları açık kalır. Arayüz anahtarı ilk yazma işleminde bir kez sorar ve yalnızca o sekmede tutar. Tanımlı değilse (yerel geliştirme, demo) yazma da açıktır. Karşılaştırma sabit sürelidir (`hmac.compare_digest`). **İnternete açık bir kurulumda mutlaka tanımlayın.**
+
+**Canlı ortam korumaları.** Çekirdek (`app/guvenlik.py`) her cevaba güvenlik başlıklarını (CSP, HSTS, `X-Frame-Options`...) ekler ve IP başına dakikada en çok 300 istek, 30 yazma isteği kabul eder; aşılırsa 429 döner. 64 KB'tan büyük gövde 413 alır. Sınırlar `ISTEK_SINIRI` ve `YAZMA_SINIRI` ile değişir, 0 kapatır. CORS kapalıdır: API'yi yalnızca kendi arayüzü tarayıcıdan okuyabilir.
 
 ## Veritabanı
 

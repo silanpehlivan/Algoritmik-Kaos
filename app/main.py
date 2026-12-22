@@ -4,6 +4,7 @@ Hata biçimi her yerde aynı: {"hata": "<açıklama>"}
   404 -> olmayan yol / yerleşim
   400 -> geçersiz parametre veya gövde (ör. durum = "acikk")
 """
+import logging
 import sqlite3
 from pathlib import Path
 from typing import Literal
@@ -17,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app import depo, ic_api
 from app.db import connect, init_schema
 from app.erisim import rapor as erisim_raporu
+from app.guvenlik import Koruma
 from app.hava import GecersizSaat, hava_listesi, saat_coz
 from app.risk import tum_yollarin_riski, yol_riski
 from app.rota import rota as rota_bul
@@ -29,6 +31,7 @@ Siralama = Literal["rakim", "nufus"]
 Yon = Literal["asc", "desc"]
 
 app = FastAPI(title="Kış Kalkanı API", version="0.1.0")
+app.add_middleware(Koruma)
 conn = connect()
 init_schema(conn)
 
@@ -153,8 +156,8 @@ class DurumDegisikligi(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
 
     yeni_durum: Durum
-    degistiren: str = Field(min_length=1)
-    gerekce: str = Field(min_length=1)
+    degistiren: str = Field(min_length=1, max_length=100)
+    gerekce: str = Field(min_length=1, max_length=500)
 
 
 @app.patch("/api/yollar/{yol_id}/durum", dependencies=[Depends(operator_dogrula)])
@@ -185,8 +188,8 @@ def yol_gecmisi(yol_id: str):
 # ---------- S1: Fırtına uyarısı (AKOM kapatma listesi) ----------
 
 class KapatmaListesi(BaseModel):
-    kaynak: str = Field(min_length=1)
-    kapatilan_yollar: list[str] = Field(min_length=1)
+    kaynak: str = Field(min_length=1, max_length=500)
+    kapatilan_yollar: list[str] = Field(min_length=1, max_length=500)
 
 
 @app.post("/api/kapatmalar", dependencies=[Depends(operator_dogrula)])
@@ -274,9 +277,10 @@ def saglik():
     """İster 3.4: servis ayakta mı, veritabanı ve hava verisi okunuyor mu. Anahtar istemez."""
     try:
         yerlesim, yol = depo.sayilar(conn)
-    except sqlite3.Error as e:
+    except sqlite3.Error:
+        logging.getLogger("uvicorn.error").exception("Veritabanı okunamadı")  # ayrıntı yalnızca logda
         return JSONResponse(status_code=503, content={
-            "durum": "hata", "servis": "cekirdek", "hata": f"Veritabanı okunamadı: {e}"})
+            "durum": "hata", "servis": "cekirdek", "hata": "Veritabanı okunamadı"})
     hazir = yerlesim > 0 and yol > 0
     return JSONResponse(status_code=200 if hazir else 503, content={
         "durum": "ok" if hazir else "veri_yok",
