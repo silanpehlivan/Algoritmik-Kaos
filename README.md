@@ -21,6 +21,7 @@ Bitlis'in köylerini ve yollarını tanıyan, havaya göre yolların riskini hes
 
 <br /><br />
 
+[![Canlı demo](https://img.shields.io/badge/CANLI_DEMO-0891b2?style=for-the-badge)](https://algoritmik-kaos.onrender.com)
 [![Projeyi keşfet](https://img.shields.io/badge/PROJEYİ_KEŞFET-2563eb?style=for-the-badge)](https://github.com/silanpehlivan/algoritmik-kaos/tree/main)
 [![Kurulum](https://img.shields.io/badge/KURULUM_&_TEKNİK_NOTLAR-334155?style=for-the-badge)](PROJECT_GUIDE.md)
 
