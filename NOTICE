@@ -1,4 +1,9 @@
 Kış Kalkanı (Algoritmik Kaos)
-Copyright 2026 Şilan PEHLİVAN, Merve BARIŞIK and Fırat BALİ
 
-This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+Required Notice: Copyright 2026 Şilan PEHLİVAN, Merve BARIŞIK and Fırat BALİ (https://github.com/silanpehlivan/algoritmik-kaos)
+
+This product is licensed under the PolyForm Noncommercial License 1.0.0 (see LICENSE).
+Commercial use requires separate written permission from the copyright holders.
+
+Leaflet (app/static/vendor/leaflet) is third-party software under its own license; see
+app/static/vendor/leaflet/LICENSE.
