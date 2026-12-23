@@ -28,7 +28,6 @@
     <div class="ust-islem">
       <button type="button" id="sesli-mod" aria-pressed="false" aria-describedby="sesli-mod-ipucu">Sesli mod<span aria-hidden="true"></span></button>
       <span id="sesli-mod-ipucu" class="gizli-metin">Görme engelli kullanıcılar için. Açıkken bilgiler kendiliğinden sesli okunur ve sesli komut verilebilir. Kısayol: Alt, Shift ve S.</span>
-      <a href="/3d">3D harita</a>
       <a href="/docs">API belgesi</a>
       <button type="button" id="erisim-dugme" aria-expanded="false" aria-controls="erisim-menu">Erişilebilirlik</button>
       <div class="tema-secici" role="group" aria-label="Tema">
@@ -128,6 +127,7 @@
       <div class="harita-ust">
         <div class="sekmeler" role="group" aria-label="Harita görünümü">
           <button type="button" data-gorunum="gorsel" aria-pressed="true">Görsel Harita</button>
+          <button type="button" data-gorunum="uc" aria-pressed="false">3D Harita</button>
           <button type="button" data-gorunum="metin" aria-pressed="false">Erişilebilir Harita</button>
         </div>
         <div id="saat-secici" role="group" aria-label="Haritanın saati">
@@ -162,6 +162,12 @@
       </div>
       <p id="isi-gosterge" role="status" hidden></p>
       <p id="altlik-uyari" role="status" hidden></p>
+
+      <!-- Ek geliştirme: 3D arazi (app/static/uc-boyut.html). Sekmesi ilk açılınca yüklenir
+           (data-src), saat seçiciyle eşlenir; internet yoksa kendi uyarısını gösterir ve 2D harita (Görsel Harita) çalışmaya devam eder. -->
+      <div id="uc-harita" hidden>
+        <iframe id="uc-cerceve" data-src="/3d?gomulu=1" title="3D arazi haritası: yollar seçilen saatteki risk rengiyle dağların üstünde"></iframe>
+      </div>
 
       <div id="metin-harita" hidden>
         <h2>Erişilebilir Harita</h2>

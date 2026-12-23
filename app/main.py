@@ -19,7 +19,7 @@ from app.db import connect, init_schema
 from app.erisim import rapor as erisim_raporu
 from app.hava import GecersizSaat, hava_listesi, saat_coz
 from app.risk import tum_yollarin_riski, yol_riski
-from app.rota import kalkis_onerisi_metni, kalkis_saatleri, rota as rota_bul
+from app.rota import erisim_haritasi, kalkis_onerisi_metni, kalkis_saatleri, rota as rota_bul
 from app.kapatma import BilinmeyenYol, kapatmalari_uygula
 from app.servis_anahtari import operator_dogrula
 
@@ -275,6 +275,15 @@ def en_guvenli_kalkis_saati(kaynak: str, arac: Literal["standart", "4x4"] = "4x4
     except GecersizSaat as e:
         raise HTTPException(400, str(e))
     return {**sonuc, "oneri": kalkis_onerisi_metni(sonuc)}
+
+
+@app.get("/api/erisim-haritasi")
+def erisim_isi_haritasi(saat: str, arac: Literal["standart", "4x4"] = "4x4"):
+    """Ek geliştirme: ısı haritası verisi. Her yerleşimin o saatte en yakın hastaneye maliyeti."""
+    try:
+        return erisim_haritasi(conn, arac, saat)
+    except GecersizSaat as e:
+        raise HTTPException(400, str(e))
 
 
 # ---------- Modül 3: iç API ve sağlık ----------

@@ -36,7 +36,7 @@ Bitlis'in köylerini ve yollarını tanıyan, havaya göre yolların riskini hes
 **Extra features.**
 
 - **Safest departure time** (`GET /api/kalkis-saati?kaynak=K08&arac=4x4`): runs the route for all 24 hours and reports the earliest reachable hour and the cheapest one, e.g. *"Sarıçiçek, 4x4: earliest departure 06:00 (Mutki, cost 33); cheapest 07:00 (Mutki, cost 29)"*. In the route panel each hour is a button that switches the map to that hour.
-- **3D terrain map** (`/3d`): MapLibre GL with open elevation tiles; roads are drawn on the mountains in their risk colour for the chosen hour, so the passes above 1800 m (altitude rule) are visible at a glance. It needs internet access; the main 2D map does not depend on it.
+- **3D terrain map** ("3D Harita" tab of the map panel, full screen at `/3d`): MapLibre GL with open elevation tiles, synced with the hour picker; roads are drawn on the mountains in their risk colour for the chosen hour, so the passes above 1800 m (altitude rule) are visible at a glance. It needs internet access; the main 2D map does not depend on it.
 
 **Run it.**
 
@@ -412,9 +412,13 @@ Hastane Rotası ekranında rota hesaplanınca altında "En güvenli kalkış saa
 
 ### 3D arazi haritası
 
-`/3d` adresi (üst bardaki "3D harita" bağlantısı) Bitlis'i MapLibre GL ile üç boyutlu gösterir. Yükseklik verisi açık kaynaktır (Mapzen Terrain Tiles, AWS Open Data) ve API anahtarı gerektirmez. Dağlar 2,2 kat abartılır, rölyef gölgesi eklenir. Yollar seçilen saatteki risk durumuna göre renklendirilir (`/api/risk`); 1800 m üstündeki geçitler, yani rakım kuralının +1 verdiği yollar, tek bakışta görünür. Yola ya da yerleşime tıklayınca durum, skor ve rakım çıkar.
+Ana ekranda harita panelinin **3D Harita** sekmesindedir; varsayılan görünüm internetsiz de çalışan "Görsel Harita"dır (2D, Leaflet), seçim tarayıcıda hatırlanır. 3D sayfa, sekme ilk açılınca yüklenir. 3D görünüm üstteki saat seçiciyle eşlenir, bir yolun durumu elle değişince de güncellenir. Tam ekran için `/3d` adresi kullanılabilir. Bitlis MapLibre GL ile üç boyutlu gösterilir. Yükseklik verisi açık kaynaktır (Mapzen Terrain Tiles, AWS Open Data) ve API anahtarı gerektirmez. Dağlar 2,2 kat abartılır, rölyef gölgesi eklenir. Yollar seçilen saatteki risk durumuna göre renklendirilir (`/api/risk`); 1800 m üstündeki geçitler, yani rakım kuralının +1 verdiği yollar, tek bakışta görünür. Yola ya da yerleşime tıklayınca durum, skor ve rakım çıkar.
 
-Sayfa internet ister. Kütüphane ya da yükseklik verisi gelmezse uyarı gösterir. Ana harita (Leaflet) bu sayfaya bağlı değildir, internetsiz de çalışmaya devam eder.
+3D görünüm internet ister; kütüphane ya da yükseklik verisi gelmezse uyarı gösterir. Hastane rotası 2D haritada çizilir: "Haritada göster" düğmesi Görsel Harita'ya geçer. 2D harita 3D'ye bağlı değildir, internetsiz de çalışır.
+
+### Isı haritası
+
+3D haritada köy noktaları, seçilen saatte 4x4 ile en yakın hastaneye maliyetine göre renklenir: yeşil ≤15, sarı ≤30, turuncu ≤45, kırmızı 45+, gri ✕ ulaşılamaz. Hangi köyün o saatte tehlikede olduğu tek bakışta görülür; saat değişince renkler de değişir. Veri `GET /api/erisim-haritasi?saat=05&arac=4x4` (`app/rota.py` `erisim_haritasi()`: her yerleşim için Dijkstra rotası). Test: `tests/test_isi_haritasi.py`.
 
 ## S5: Kirli veri
 
@@ -508,4 +512,5 @@ Her isterin kodda nerede olduğu. Üç modül tek projedir; modüller ayrı klas
 | # | İster | Dosya / uç nokta | Durum |
 |---|---|---|---|
 | E1 | En güvenli kalkış saati | `GET /api/kalkis-saati`, `app/rota.py` `kalkis_saatleri()`, Hastane Rotası ekranında 24 saatlik şerit (`app/static/rota.js`) | Tamam |
-| E2 | 3D arazi haritası | `/3d`, `app/static/uc-boyut.html` (MapLibre GL, açık yükseklik verisi) | Tamam |
+| E2 | 3D arazi haritası | Ana ekranda harita panelinin "3D Harita" sekmesi (`app/static/index.html` `#uc-harita`, saat eşlemesi `app/static/erisim.js`); tam ekran `/3d`, `app/static/uc-boyut.html` (MapLibre GL, açık yükseklik verisi) | Tamam |
+| E3 | Isı haritası: köyler hastaneye maliyetine göre renkli | `GET /api/erisim-haritasi`, `app/rota.py` `erisim_haritasi()`; 3D haritada `app/static/uc-boyut.html` `isiHaritasi()` | Tamam |
