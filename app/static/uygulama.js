@@ -79,17 +79,32 @@ function secenekleriYaz(secici, degerler) {
 
 const durumSay = (yollar, durum) => yollar.filter((y) => y.durum === durum).length;
 
-// Üst paneldeki sayılar her zaman API'den gelen yollardan hesaplanır.
+// Üst paneldeki özet kartları her zaman API'den gelen kayıtlardan hesaplanır:
+// yerleşim ve hastane /yerlesimler'den, yollar seçili saatin /risk cevabından, S1 kartı /analiz raporundan.
+let s1Ozeti = null; // s1.js son başarılı raporu buraya yazar; S1 saatten bağımsızdır
+
+function s1Karti() {
+  const kart = el("li", { id: "ozet-s1", className: "ozet-s1" });
+  if (!s1Ozeti) return kart;
+  kart.append(el("strong", { textContent: s1Ozeti.koy_sayisi }), " köy hastaneye ulaşamıyor",
+    el("small", { textContent: `${sayi(s1Ozeti.toplam_nufus)} kişi · S1, saatten bağımsız` }));
+  return kart;
+}
+
 function ozetYaz(yollar, saat) {
   if (!yollar.length) {
     $("#ozet").textContent = "Veri yok. Önce şu komutu çalıştırın: python -m app.seed";
     return;
   }
+  const hastane = [...yerlesimler.values()].filter((y) => y.hastane).length;
   $("#ozet").replaceChildren(el("ul", {},
-    el("li", { textContent: `${saat}:00 itibarıyla` }),
+    el("li", {}, el("strong", { textContent: yerlesimler.size }), " yerleşim"),
+    el("li", {}, el("strong", { textContent: hastane }), " hastane"),
+    el("li", { className: "ozet-saat", textContent: `${saat}:00 itibarıyla` }),
     el("li", {}, el("strong", { textContent: yollar.length }), " yol"),
-    ...Object.keys(DURUM).map((d) => el("li", {},
-      rozet(d, ""), el("strong", { textContent: durumSay(yollar, d) }), " " + DURUM[d].toLowerCase()))));
+    ...Object.keys(DURUM).map((d) => el("li", { className: "ozet-durum " + d },
+      rozet(d, ""), el("strong", { textContent: durumSay(yollar, d) }), " " + DURUM[d].toLowerCase())),
+    s1Karti()));
 }
 
 // Seçili saatin risk verisini alır; harita, özet, listeler ve açık ayrıntılar birlikte güncellenir.
@@ -112,6 +127,7 @@ async function yollariYenile() {
     Saat.veriGeldi(saat);
     Harita.yollariCiz(yollar, Detay.yol);
     ozetYaz(yollar, saat);
+    if (ilkYukleme) Harita.acilistaSigdir();
     if (ilkYukleme) secenekleriYaz("#yol-filtre [name=hava_bolgesi]", yollar.map((y) => y.hava_bolgesi));
     if (saatDegisti || elleDegisti) { // liste ve metinsel harita yalnızca gerçekten değişince yenilenir
       yolListesi();
@@ -154,6 +170,21 @@ async function baslat() {
     $("#ozet").replaceChildren(hataKutusu(hata, baslat));
   }
 }
+
+// Tam ekran harita: harita, saat seçici, gösterge ve detay paneli ekranı kaplar (liste gizlenir).
+// Leaflet pencere boyutu değişince haritayı kendisi yeniden ölçer.
+(() => {
+  const dugme = $("#tam-ekran");
+  const alan = $("#ana");
+  if (!document.fullscreenEnabled || !alan.requestFullscreen) return;
+  dugme.hidden = false;
+  dugme.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : alan.requestFullscreen());
+  document.addEventListener("fullscreenchange", () => {
+    const acik = document.fullscreenElement === alan;
+    dugme.setAttribute("aria-pressed", acik);
+    dugme.textContent = acik ? "Tam ekrandan çık" : "Tam ekran";
+  });
+})();
 
 const sessizYenile = () => yollariYenile().catch(() => {}); // açılış hatasının uyarısı zaten ekranda
 document.addEventListener("saat-degisti", sessizYenile);

@@ -15,6 +15,9 @@ const Harita = (() => {
     zoomControl: false, zoomSnap: 0.25, zoomAnimation: hareketli, fadeAnimation: hareketli, markerZoomAnimation: hareketli,
   }).setView([38.5, 42.3], 9);
   L.control.zoom({ zoomInTitle: "Yakınlaştır", zoomOutTitle: "Uzaklaştır" }).addTo(harita);
+  // Üst paneldeki özet kartları ya da haritanın altındaki açıklama şeridi yükseklik değiştirince
+  // harita kutusu küçülür ya da büyür; Leaflet yalnızca pencere boyutunu izlediği için burada yeniden ölçülür.
+  if (window.ResizeObserver) new ResizeObserver(() => harita.invalidateSize({ animate: false })).observe(harita.getContainer());
   const yolKatmani = L.layerGroup().addTo(harita);
   const yerlesimKatmani = L.layerGroup().addTo(harita);
   // Rota bandı yolların altında, uç ve sıra işaretleri yerleşimlerin üstünde durur (yollar 400, yerleşimler 600).
@@ -178,6 +181,22 @@ const Harita = (() => {
     sigdir();
   }
 
+  // Açılışta ilk sığdırmadan sonra özet kartları gelir ve haritayı kısaltır; görünüm yeni boyuta göre
+  // bir kez daha sığdırılır. Kullanıcı bu arada haritaya dokunduysa ya da bir yer seçtiyse dokunulmaz.
+  let dokunuldu = false;
+  for (const olay of ["pointerdown", "wheel", "keydown"]) {
+    harita.getContainer().addEventListener(olay, () => { dokunuldu = true; }, { capture: true, passive: true });
+  }
+  function acilistaSigdir() {
+    if (dokunuldu || secilenler.length) return;
+    if (yakinlasiyor) { // Leaflet animasyon sürerken gelen hareket isteğini yok sayıyor; bitince yapılır
+      harita.once("zoomend", acilistaSigdir);
+      return;
+    }
+    harita.invalidateSize({ animate: false });
+    tumunuGoster();
+  }
+
   // Mobil ve geniş düzen arasında geçildi (pencere ya da yazı boyutu değişti): işaretlerin boyu ve
   // adları değişir, görünüm baştan sığdırılır. Çizili rota varsa harita yine ona yakınlaşır.
   function duzenDegisti(tiklaninca) {
@@ -283,5 +302,5 @@ const Harita = (() => {
     secilenleriGoster();
   }).observe($("#harita"));
 
-  return { yerlesimleriCiz, yollariCiz, gorunurYap, secimiBirak, rotaCiz, rotaTemizle, rotaSoluk, rotayaGit, tumunuGoster, duzenDegisti };
+  return { harita, yerlesimleriCiz, yollariCiz, gorunurYap, secimiBirak, rotaCiz, rotaTemizle, rotaSoluk, rotayaGit, tumunuGoster, acilistaSigdir, duzenDegisti };
 })();
