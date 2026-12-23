@@ -273,7 +273,7 @@ html[data-tema="koyu"]:not(.kontrast) #harita path[stroke="#d02c2c"] { stroke: v
 .dar #listeler { border: 0; }
 .dar #listeler .liste, .dar #listeler > #sekme-rota, .dar #metin-harita { overflow: visible; }
 .dar .harita-ust .sekmeler { flex: 1 0 100%; border-bottom: 1px solid var(--buz-koyu); }
-.dar #harita-alani .sekmeler button { flex: 1; padding-inline: .5rem; }
+.dar #harita-alani .sekmeler button { flex: 1 1 auto; padding-inline: .3rem; font-size: .9rem; } /* üç sekme küçük telefonda da tek satıra sığar */
 .dar #metin-harita { padding-inline: .9rem; }
 .dar .filtre { grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr)); }
 .dar #ozet { flex-basis: 100%; order: 1; }

@@ -181,7 +181,7 @@ def test_tercihler_uygulanir_ve_saklanir(sayfa):
         sayfa.locator("#yerlesim-liste .satir").first.wait_for()
     # Yalnızca ekran tercihleri tutulur; kullanıcı hakkında bir bilgi yazılmaz.
     assert sayfa.evaluate("Object.entries(localStorage)") == [
-        ["kis-kalkani-gorunum", '{"ses":true,"kontrast":true,"metin":false,"yazi":200}']]
+        ["kis-kalkani-gorunum", '{"ses":true,"kontrast":true,"metin":false,"uc":false,"yazi":200}']]
 
 
 def test_yuksek_kontrastta_yol_renkleri_parlaklasir(sayfa):
