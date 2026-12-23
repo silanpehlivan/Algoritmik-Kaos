@@ -127,6 +127,7 @@ async function yollariYenile() {
     Saat.veriGeldi(saat);
     Harita.yollariCiz(yollar, Detay.yol);
     ozetYaz(yollar, saat);
+    if (ilkYukleme) Harita.acilistaSigdir();
     if (ilkYukleme) secenekleriYaz("#yol-filtre [name=hava_bolgesi]", yollar.map((y) => y.hava_bolgesi));
     if (saatDegisti || elleDegisti) { // liste ve metinsel harita yalnızca gerçekten değişince yenilenir
       yolListesi();
