@@ -33,6 +33,11 @@ Bitlis'in köylerini ve yollarını tanıyan, havaya göre yolların riskini hes
   - An optional operator key (`OPERATOR_ANAHTARI`) protects the endpoints that change road status.
 - **Agent fault tolerance:** the agent never crashes. If the weather service is down it answers with the last known weather (3.5), and every step is logged with a request id.
 
+**Extra features.**
+
+- **Safest departure time** (`GET /api/kalkis-saati?kaynak=K08&arac=4x4`): runs the route for all 24 hours and reports the earliest reachable hour and the cheapest one, e.g. *"Sarıçiçek, 4x4: earliest departure 06:00 (Mutki, cost 33); cheapest 07:00 (Mutki, cost 29)"*. In the route panel each hour is a button that switches the map to that hour.
+- **3D terrain map** ("3D Harita" tab of the map panel, full screen at `/3d`): MapLibre GL with open elevation tiles, synced with the hour picker; roads are drawn on the mountains in their risk colour for the chosen hour, so the passes above 1800 m (altitude rule) are visible at a glance. It needs internet access; the main 2D map does not depend on it.
+
 **Run it.**
 
 ```bash
@@ -139,7 +144,7 @@ app/                    ÇEKİRDEK SERVİS (port 8000)
   ic_api.py             ajan için iç API (/ic/*, paylaşılan anahtar)              API katmanı
   servis_anahtari.py    servisler arası anahtar (401/503) ve operatör anahtarı
   risk.py               risk motoru: puanlar, durum, S4 gece ve çamur kuralları   iş mantığı
-  rota.py               en yakın hastane (Dijkstra)                               iş mantığı
+  rota.py               en yakın hastane (Dijkstra), en güvenli kalkış saati      iş mantığı
   erisim.py             S1: hastaneye ulaşamayan köyler (çok kaynaklı BFS)        iş mantığı
   kapatma.py            S1: AKOM kapatma listesini uygular                         iş mantığı
   hava.py               data/hava.json okuma, saat çözümleme                      veri
@@ -148,7 +153,8 @@ app/                    ÇEKİRDEK SERVİS (port 8000)
   seed.py               JSON -> SQLite içe aktarma (--bos-ise)                    veri
   dogrulama.py          S5: içe aktarmada kirli veri denetimi                     veri
   hava_servisi.py       ayrı hava kaynağı servisi (port 8002)
-  static/               ön yüz: harita, listeler, detay, saat seçici, erişilebilirlik
+  static/               ön yüz: harita, listeler, detay, saat seçici, erişilebilirlik;
+                        uc-boyut.html: 3D arazi haritası (/3d)
 ajan/                   AJAN SERVİSİ (port 8001): çekirdeği HTTP ile çağırır, app/ paketini kullanmaz
   main.py               POST /api/sor, /health, /api/gunluk
   akis.py               anla -> çekirdeğe sor -> açıkla
@@ -391,6 +397,29 @@ Ajanın her adımı stdout'a tek satır JSON olarak yazılır ve `GET /api/gunlu
 {"zaman": "2027-01-15T07:00:00.120+00:00", "servis": "ajan", "istek_id": "3f2a9c1b", "adim": "arac_cagrisi", "sure_ms": 12.4, "arac": "rota", "metot": "POST", "url": "http://cekirdek:8000/ic/rota", "durum_kodu": 200, "cagri_ms": 8.1}
 ```
 
+## Ek geliştirmeler
+
+### En güvenli kalkış saati
+
+`GET /api/kalkis-saati?kaynak=K08&arac=4x4&baslangic=00` aynı başlangıç ve araç için 24 saatin hepsinde rotayı hesaplar (`app/rota.py` `kalkis_saatleri()`). Yeni bir hesap yoktur; sayılar risk motorundan (2.2) ve Dijkstra'dan (2.3) gelir, burada yalnızca 24 sonuç karşılaştırılır.
+
+- `en_erken`: `baslangic` saatinden (dahil) itibaren ulaşılabilen ilk saat.
+- `en_ucuz`: gün içinde maliyeti en düşük saat; eşitlikte erken olan.
+- `oneri`: tek cümlelik özet. Örnek: *"Sarıçiçek, 4x4 ambulans: en erken kalkış saati 06:00 (Mutki, maliyet 33). En ucuz saat 07:00 (Mutki, maliyet 29)."* Bu sonuç S6 görevinin cevaplarıyla aynıdır.
+- `saatler`: 24 saatin sonucu, hedefi, maliyeti ve yolları.
+
+Hastane Rotası ekranında rota hesaplanınca altında "En güvenli kalkış saati" kutusu çıkar: öneri cümlesi ve 24 saatlik şerit. Ulaşım olmayan saatler ✕ ile işaretlidir (renk tek başına bilgi taşımaz), önerilen saatler çerçevelidir. Bir saate tıklanınca harita ve rota o saate geçer. Test: `tests/test_kalkis_saati.py`.
+
+### 3D arazi haritası
+
+Ana ekranda harita panelinin **3D Harita** sekmesindedir; varsayılan görünüm internetsiz de çalışan "Görsel Harita"dır (2D, Leaflet), seçim tarayıcıda hatırlanır. 3D sayfa, sekme ilk açılınca yüklenir. 3D görünüm üstteki saat seçiciyle eşlenir, bir yolun durumu elle değişince de güncellenir. Tam ekran için `/3d` adresi kullanılabilir. Bitlis MapLibre GL ile üç boyutlu gösterilir. Yükseklik verisi açık kaynaktır (Mapzen Terrain Tiles, AWS Open Data) ve API anahtarı gerektirmez. Dağlar 2,2 kat abartılır, rölyef gölgesi eklenir. Yollar seçilen saatteki risk durumuna göre renklendirilir (`/api/risk`); 1800 m üstündeki geçitler, yani rakım kuralının +1 verdiği yollar, tek bakışta görünür. Yola ya da yerleşime tıklayınca durum, skor ve rakım çıkar.
+
+3D görünüm internet ister; kütüphane ya da yükseklik verisi gelmezse uyarı gösterir. Hastane rotası 2D haritada çizilir: "Haritada göster" düğmesi Görsel Harita'ya geçer. 2D harita 3D'ye bağlı değildir, internetsiz de çalışır.
+
+### Isı haritası
+
+3D haritada köy noktaları, seçilen saatte 4x4 ile en yakın hastaneye maliyetine göre renklenir: yeşil ≤15, sarı ≤30, turuncu ≤45, kırmızı 45+, gri ✕ ulaşılamaz. Hangi köyün o saatte tehlikede olduğu tek bakışta görülür; saat değişince renkler de değişir. Veri `GET /api/erisim-haritasi?saat=05&arac=4x4` (`app/rota.py` `erisim_haritasi()`: her yerleşim için Dijkstra rotası). Test: `tests/test_isi_haritasi.py`.
+
 ## S5: Kirli veri
 
 İçe aktarma kayıtları veritabanına yazmadan önce `app/dogrulama.py` `dogrula()` ile denetler. Bozuk kayıt atlanır ve raporlanır; sağlam kayıtlar aktarılır, sistem çökmez.
@@ -476,3 +505,12 @@ Her isterin kodda nerede olduğu. Üç modül tek projedir; modüller ayrı klas
 | S4 | Valilik kararı: gece ve çamur kuralı | `app/risk.py` (`gece_saati_mi`, `gece_puani`, `camur_puani`; `etkenler` içinde `gece` ve `camur`); varsayılan açık, `VALILIK_KURALLARI=0` kapatır; 5 sorgu `tests/test_s4_valilik.py` | Tamam |
 | S5 | Kirli veri: içe aktarma çökmez, bozuk kayıtları raporlar | `app/dogrulama.py` `dogrula()`, `app/seed.py` `aktar()` (`python -m app.seed --veri tests/veri/s5`); veri `tests/veri/s5/`; test `tests/test_s5_kirli_veri.py`. S5 dosyalarında 14 sorunlu kayıt raporlanır, sistem çökmez | Tamam |
 | K1 | Kâğıt kontrolü | Cihazsız, kâğıt üzerinde yapıldı | Repoda karşılığı yok |
+| S6 | Son çağrı: K08'den 4x4 ile 05:00, 06:00, 07:00 rotaları | `GET /api/kalkis-saati?kaynak=K08&arac=4x4` aynı üç saati verir: 05:00 ULAŞILAMAZ, 06:00 Mutki 33 (Y20), 07:00 Mutki 29 (Y19, Y18, Y17); test `tests/test_kalkis_saati.py` | Tamam |
+
+### Ek geliştirmeler
+
+| # | İster | Dosya / uç nokta | Durum |
+|---|---|---|---|
+| E1 | En güvenli kalkış saati | `GET /api/kalkis-saati`, `app/rota.py` `kalkis_saatleri()`, Hastane Rotası ekranında 24 saatlik şerit (`app/static/rota.js`) | Tamam |
+| E2 | 3D arazi haritası | Ana ekranda harita panelinin "3D Harita" sekmesi (`app/static/index.html` `#uc-harita`, saat eşlemesi `app/static/erisim.js`); tam ekran `/3d`, `app/static/uc-boyut.html` (MapLibre GL, açık yükseklik verisi) | Tamam |
+| E3 | Isı haritası: köyler hastaneye maliyetine göre renkli | `GET /api/erisim-haritasi`, `app/rota.py` `erisim_haritasi()`; 3D haritada `app/static/uc-boyut.html` `isiHaritasi()` | Tamam |

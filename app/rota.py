@@ -120,3 +120,68 @@ def rota(conn, kaynak: str, arac: str, saat: str | int,
         **sonuc,
         "hedef_ad": adlar.get(sonuc["hedef"]),
     }
+
+
+def kalkis_saatleri(conn, kaynak: str, arac: str, baslangic: str | int = 0) -> dict:
+    """Ek geliştirme: en güvenli kalkış saati. Gün boyu her saat için `rota` hesaplanır.
+
+    Karar desteği sorusu: "Bu köyden ne zaman çıkarsak hastaneye ulaşırız, en ucuz ne zaman?"
+    Sayılar yine risk motoru (2.2) ve Dijkstra'dan (2.3) gelir; burada yalnızca 24 sonuç karşılaştırılır.
+
+        en_erken  `baslangic` saatinden (dahil) itibaren ulaşılabilen ilk saat
+        en_ucuz   gün içinde maliyeti en düşük saat; eşitlikte erken olan
+    Ulaşılabilen saat yoksa ikisi de None, `oneri` bunu söyler.
+    """
+    bas = saat_coz(baslangic)
+    saatler = []
+    for s in range(24):
+        r = rota(conn, kaynak, arac, s)
+        saatler.append({k: r[k] for k in ("saat", "sonuc", "hedef", "hedef_ad", "maliyet", "yollar")})
+    ulasilan = [x for x in saatler if x["sonuc"] == ULASILDI]
+    en_erken = next((x for x in ulasilan if int(x["saat"][:2]) >= bas), None)
+    en_ucuz = min(ulasilan, key=lambda x: (x["maliyet"], x["saat"]), default=None)
+    return {
+        "kaynak": kaynak,
+        "kaynak_ad": (depo.yerlesim(conn, kaynak) or {}).get("ad"),
+        "arac": arac,
+        "baslangic": f"{bas:02d}:00",
+        "en_erken": en_erken,
+        "en_ucuz": en_ucuz,
+        "ulasilabilir_saat": len(ulasilan),
+        "saatler": saatler,
+    }
+
+
+def _sayi(x: float) -> str:
+    return f"{x:g}".replace(".", ",")
+
+
+def kalkis_onerisi_metni(s: dict) -> str:
+    """Kalkış saati sonucunun tek cümlelik özeti (arayüz ve sesli okuma için).
+
+    Yer adına ek getirilmez ("Sarıçiçek'ten" / "Mutki'den" ünlü uyumu gerektirir); ad başa yazılır.
+    """
+    ad = s["kaynak_ad"] or s["kaynak"]
+    arac = "4x4 ambulans" if s["arac"] == "4x4" else "standart araç"
+    e, u = s["en_erken"], s["en_ucuz"]
+    if u is None:
+        return f"{ad}, {arac}: gün boyunca hiçbir saatte hastaneye ulaşılamıyor."
+    if u["hedef"] == s["kaynak"]:
+        return f"{ad}: hastane bu yerleşimde, yola çıkmaya gerek yok."
+    if e is None:
+        return (f"{ad}, {arac}: {s['baslangic']} ve sonrasında ulaşım yok. Gün içinde en ucuz saat "
+                f"{u['saat']} ({u['hedef_ad']}, maliyet {_sayi(u['maliyet'])}).")
+    metin = f"{ad}, {arac}: en erken kalkış saati {e['saat']} ({e['hedef_ad']}, maliyet {_sayi(e['maliyet'])})."
+    if u["saat"] != e["saat"]:
+        metin += f" En ucuz saat {u['saat']} ({u['hedef_ad']}, maliyet {_sayi(u['maliyet'])})."
+    return metin
+
+
+def erisim_haritasi(conn, arac: str, saat: str | int) -> list[dict]:
+    """Ek geliştirme: ısı haritası. Seçilen saatte her yerleşimin en yakın hastaneye rotası.
+
+    Her yerleşim için `rota` çağrılır (Dijkstra); ısı haritası rengi bu maliyetten gelir.
+    Hastaneli yerleşimin maliyeti 0'dır, ulaşılamayan yerleşimde maliyet None.
+    """
+    return [{k: r[k] for k in ("kaynak", "kaynak_ad", "sonuc", "hedef", "hedef_ad", "maliyet")}
+            for r in (rota(conn, y["id"], arac, saat) for y in depo.yerlesimler(conn))]
