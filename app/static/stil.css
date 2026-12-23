@@ -283,3 +283,13 @@ html[data-tema="koyu"]:not(.kontrast) #harita path[stroke="#d02c2c"] { stroke: v
 /* Alttaki panel açıkken klavye odağı panelin arkasında kalmasın. */
 html.dar:has(#detay:not([hidden])) { scroll-padding-bottom: 62dvh; }
 .dar body:has(#detay:not([hidden])) { padding-bottom: 60dvh; }
+
+/* Ek geliştirme: en güvenli kalkış saati şeridi. Durum renk + ✕ işareti ile anlatılır; renk tek başına bilgi taşımaz. */
+.kalkis { margin-top: 1rem; }
+.kalkis-oneri { font-weight: 600; }
+.kalkis-saatleri { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; margin: .4rem 0; }
+.kalkis-saat { min-width: 0; padding: .3rem 0; border: 1px solid var(--kenar); border-radius: 4px; background: var(--yuzey); color: var(--yazi); font-size: .8rem; cursor: pointer; }
+.kalkis-saat.var { border-color: var(--acik); background: color-mix(in srgb, var(--acik) 14%, var(--yuzey)); }
+.kalkis-saat.yok { border-color: var(--kapali); background: color-mix(in srgb, var(--kapali) 10%, var(--yuzey)); color: var(--soluk); }
+.kalkis-saat.onerilen { outline: 2px solid var(--rota); outline-offset: 1px; font-weight: 700; }
+.kalkis-saat.secili { box-shadow: inset 0 0 0 2px var(--yazi); }

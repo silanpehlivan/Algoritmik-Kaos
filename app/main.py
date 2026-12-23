@@ -19,7 +19,7 @@ from app.db import connect, init_schema
 from app.erisim import rapor as erisim_raporu
 from app.hava import GecersizSaat, hava_listesi, saat_coz
 from app.risk import tum_yollarin_riski, yol_riski
-from app.rota import rota as rota_bul
+from app.rota import kalkis_onerisi_metni, kalkis_saatleri, rota as rota_bul
 from app.kapatma import BilinmeyenYol, kapatmalari_uygula
 from app.servis_anahtari import operator_dogrula
 
@@ -262,6 +262,21 @@ def en_yakin_hastaneye_rota(kaynak: str, saat: str, arac: Literal["standart", "4
         raise HTTPException(400, str(e))
 
 
+@app.get("/api/kalkis-saati")
+def en_guvenli_kalkis_saati(kaynak: str, arac: Literal["standart", "4x4"] = "4x4", baslangic: str = "00"):
+    """Ek geliştirme: gün boyu (00–23) her saat için rota; en erken ulaşılabilir ve en ucuz kalkış saati.
+
+    `baslangic`: bu saatten (dahil) itibaren en erken saat aranır. Cevapta `oneri` tek cümlelik özettir,
+    `saatler` 24 saatin hedef, maliyet ve yollarıdır. Olmayan yerleşim 404, geçersiz saat ya da araç 400.
+    """
+    yerlesim_getir(kaynak)
+    try:
+        sonuc = kalkis_saatleri(conn, kaynak, arac, baslangic)
+    except GecersizSaat as e:
+        raise HTTPException(400, str(e))
+    return {**sonuc, "oneri": kalkis_onerisi_metni(sonuc)}
+
+
 # ---------- Modül 3: iç API ve sağlık ----------
 
 # İster 3.1: ajan servisinin araç olarak çağırdığı /ic/* (paylaşılan anahtar ister).
@@ -292,3 +307,9 @@ def saglik():
 @app.get("/", include_in_schema=False)
 def ana_sayfa():
     return FileResponse(STATIC / "index.html")
+
+
+@app.get("/3d", include_in_schema=False)
+def uc_boyutlu_harita():
+    """Ek geliştirme: 3D arazi haritası (MapLibre GL). Veriyi aynı /api uç noktalarından alır."""
+    return FileResponse(STATIC / "uc-boyut.html")
